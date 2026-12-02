@@ -262,7 +262,8 @@ label.sb-chip.on { background: #E8EEFB; color: var(--ink); }
 .sb-rpk { font-size: 12px; font-weight: 800; letter-spacing: .12em; color: var(--acc); }
 .sb-rph h1 { font-size: 24px; font-weight: 850; margin: 4px 0; }
 .sb-rpm { color: var(--soft); font-size: 13px; }
-.sb-rps { margin-top: 18px; break-inside: avoid; }
+.sb-rps { margin-top: 18px; break-inside: auto; }   /* V2.2.37: không ép cả mục sang trang mới (để lại khoảng trắng) – bảng tự chảy sang trang, chỉ giữ tiêu đề đi cùng nội dung */
+.sb-rps h2, .sb-rps h3 { break-after: avoid; page-break-after: avoid; }
 .sb-rps h2 { font-size: 15px; font-weight: 850; margin: 0 0 6px; padding-bottom: 4px; border-bottom: 1px solid var(--line); }
 .sb-rps h3 { font-size: 13px; font-weight: 800; color: var(--soft); margin: 10px 0 4px; }
 .sb-rp2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
@@ -277,6 +278,8 @@ label.sb-chip.on { background: #E8EEFB; color: var(--ink); }
   body.sb-printing .sb-rp { position: absolute; left: 0; top: 0; width: 100%; max-width: none; border: 0; padding: 12mm 14mm; box-sizing: border-box; }
   body.sb-printing #hattieu-host, body.sb-printing .sb-noprint { display: none !important; }   /* V2.2.19: không in linh vật / nút */
   body.sb-printing .sb-rp textarea { border: 0 !important; resize: none; }
+  body.sb-printing .sb-rps, body.sb-printing .sb-rp .sb-card, body.sb-printing .sb-rp .sb-tw, body.sb-printing .sb-rp table { break-inside: auto !important; page-break-inside: auto !important; }   /* V2.2.37: không để khoảng trắng cuối trang */
+  body.sb-printing .sb-rp tr { break-inside: avoid; } body.sb-printing .sb-rp thead { display: table-header-group; }
   @page { size: A4; margin: 0; }   /* V2.2.19: lề 0 → trình duyệt không in ngày giờ, tiêu đề trang, đường dẫn, số trang; lề thật nằm trong .sb-rp */
 }
 
@@ -599,6 +602,7 @@ input.sb-scode.man { color: #7A5AF8; }
   .sb-pdfz .sb-pdfh { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; border-bottom: 2px solid #1E1A17; padding-bottom: 6px; margin-bottom: 12px; font-size: 13pt; }
   .sb-pdfz .sb-pdfh b { font-size: 15pt; } .sb-pdfz .sb-pdfh small { margin-left: auto; font-size: 9pt; color: #6B625B; }
   .sb-pdfz button, .sb-pdfz .sb-noprint, .sb-pdfz .sb-remind, .sb-pdfz [hidden] { display: none !important; }
+  .sb-pdfz .sb-rp, .sb-pdfz .sb-rp .sb-card, .sb-pdfz .sb-rps, .sb-pdfz .sb-rp .sb-tw, .sb-pdfz .sb-rp table { break-inside: auto !important; page-break-inside: auto !important; }
   .sb-pdfz .sb-tw, .sb-pdfz .sb-gwrap { overflow: visible !important; max-height: none !important; box-shadow: none; }
   .sb-pdfz thead { display: table-header-group; } .sb-pdfz tr, .sb-pdfz .sb-card, .sb-pdfz .sb-kpi { break-inside: avoid; }
   .sb-pdfz th { position: static !important; }
