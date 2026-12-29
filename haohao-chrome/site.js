@@ -139,7 +139,7 @@
       plan: PHASES0.map((g, i) => ({ id: uid(), g, t: g, s: addD(s0, i * 30), e: addD(s0, i * 30 + 29), pct: 0, mile: i === 1 || i === 5 })),
       tasks: [], logs: [], teams: [], mats: [], stock: [], budget: [], costs: [], incomes: [], issues: [], docs: [] };
   }
-  const fix = s => { ['plan', 'tasks', 'logs', 'teams', 'staff', 'mats', 'stock', 'budget', 'costs', 'incomes', 'issues', 'docs', 'shops', 'qas', 'subs', 'dmvt', 'mbs', 'vtt'].forEach(k => { if (!Array.isArray(s[k])) s[k] = []; }); subMig(s); hdDef(s); return s; };
+  const fix = s => { ['plan', 'tasks', 'logs', 'teams', 'staff', 'mats', 'stock', 'budget', 'costs', 'incomes', 'issues', 'docs', 'shops', 'qas', 'subs', 'dmvt', 'mbs', 'vtt', 'vtton'].forEach(k => { if (!Array.isArray(s[k])) s[k] = []; }); subMig(s); hdDef(s); return s; };
   // V1.9.3: công trình Polaris – địa chỉ + chủ đầu tư mặc định theo HĐ 0711/2026/HĐXD/TTĐN-ACON (ô đang trống thì tự điền, anh sửa ở ✏️)
   const HD_POL = { addr: 'Thửa đất số 14, tờ bản đồ số 56, lô B3 thuộc khu phức hợp đô thị thương mại dịch vụ Royal Era 1, Phường Ngũ Hành Sơn, Thành phố Đà Nẵng', owner: 'Công ty TNHH Tân Thủy Đà Nẵng' };
   function hdDef(s) { if (!/polaris/i.test((s.code || '') + ' ' + (s.name || ''))) return; let ch = 0; if (!s.addr) { s.addr = HD_POL.addr; ch = 1; } if (!s.owner) { s.owner = HD_POL.owner; ch = 1; } if (ch && !RO) setTimeout(() => saveSoon(), 0); }
@@ -1366,51 +1366,107 @@
     try {
       if (!window.XLSX) await new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = 'lib/xlsx/xlsx.full.min.js'; sc.onload = ok; sc.onerror = () => no(new Error('thiếu thư viện Excel')); document.head.append(sc); });
       const P = vtParse(XLSX.read(await f.arrayBuffer(), { type: 'array' }));
-      if (!confirm('Nạp dự trù vật tư từ ' + f.name + ':\n' + P.rows.length + ' tầng × ' + P.mats.length + ' vật tư.' + (S.vtdt ? '\nBảng dự trù cũ (' + (S.vtdt.src || '') + ') sẽ được thay.' : '') + (P.extra.length ? '\nKèm: ' + P.extra.map(x => x.name).join(', ') + '.' : '') + '\n\nSố THỰC TẾ anh đã nhập theo tầng giữ nguyên.')) return;
+      if (!confirm('Nạp dự trù vật tư từ ' + f.name + ':\n' + P.rows.length + ' tầng × ' + P.mats.length + ' vật tư.' + (S.vtdt ? '\nBảng dự trù cũ (' + (S.vtdt.src || '') + ') sẽ được thay.' : '') + (P.extra.length ? '\nKèm: ' + P.extra.map(x => x.name).join(', ') + '.' : '') + '\n\nLink Google Sheet nhập kho + tồn kiểm kê giữ nguyên.')) return;
       S.vtdt = { src: f.name, at: Date.now(), mats: P.mats, rows: P.rows, extra: P.extra }; save(); render(true); toast('📥 Đã nạp dự trù ' + P.rows.length + ' tầng × ' + P.mats.length + ' vật tư');
     } catch (e) { dialog('⚠ Chưa nạp được file', b => b.append($('p', 'sb-p', String(e && e.message || e))), () => {}, 'Đóng'); }
   }
   const vtFmt = v => { v = +v || 0; return Math.abs(v) >= 100 ? Math.round(v).toLocaleString('vi-VN') : (Math.round(v * 10) / 10).toLocaleString('vi-VN'); };
   const vtPctXay = S => { const M = new Map(); (S.plan || []).forEach(p => { if (/công tác xây/i.test(p.t || '') && p.g) M.set(vtK(p.g), Math.min(100, num(p.pct))); }); return f => { const k = vtK(f); if (M.has(k)) return M.get(k); const wd = (a, b) => (' ' + a + ' ').includes(' ' + b + ' '); for (const [pk, v] of M) if (k.length > 2 && pk.length > 2 && (wd(pk, k) || wd(k, pk))) return v; return null; }; };
-  // V2.2.45: THỰC TẾ nhập tay theo tầng ngay trong bảng dự trù – S.vtt = [{ id: 'tầng|vật tư', f, m, q }] (bỏ mục Đề xuất + Nhập – xuất)
-  const vtId = (f, m) => vtK(f) + '|' + fold2(m);
+  // V2.2.47: THỰC TẾ = SỐ NHẬP KHO lấy từ Google Sheet "VẬT TƯ NHẬP KHO CT" (link chia sẻ công khai → tải CSV)
+  //   S.vtnk = { url, at, items: [{ k, name, unit, sec, q, last }] } · S.vtmap = { [k]: { m: tên vật tư dự trù | '', f: hệ số } } (sửa tay được)
+  //   S.vtton = [{ id: tên vật tư dự trù (fold), q }] tồn kiểm kê (gõ tay, tuỳ) → Đã dùng = Đã về − Tồn
+  const vtCsv = t => { const R = []; let r = [], c = '', q = false; for (let i = 0; i < t.length; i++) { const ch = t[i]; if (q) { if (ch === '"') { if (t[i + 1] === '"') { c += '"'; i++; } else q = false; } else c += ch; } else if (ch === '"') q = true; else if (ch === ',') { r.push(c); c = ''; } else if (ch === '\n' || ch === '\r') { if (ch === '\r' && t[i + 1] === '\n') i++; r.push(c); R.push(r); r = []; c = ''; } else c += ch; } if (c || r.length) { r.push(c); R.push(r); } return R; };
+  function vtNkParse(t) {
+    const A = vtCsv(t), hi = A.findIndex(r => r.some(c => /vat tu nhan|vat tu/.test(fold2(c))) && r.some(c => /tong nhap/.test(fold2(c))));
+    if (hi < 0) throw new Error('Không thấy bảng nhập kho (cần cột "Vật tư nhận" … "Tổng nhập kho")');
+    const H = A[hi], cN = H.findIndex(c => /vat tu/.test(fold2(c))), cU = H.findIndex(c => /don vi|dvt/.test(fold2(c))), cT = H.findIndex(c => /tong nhap/.test(fold2(c)));
+    const dc = H.map((c, i) => /^\s*\d{1,2}\/\d{1,2}\s*$/.test(c) ? i : -1).filter(i => i >= 0);
+    const items = []; let sec = '';
+    for (let i = hi + 1; i < A.length; i++) { const r = A[i], st = String(r[0] || '').trim(), nm = String(r[cN] || '').replace(/\s+/g, ' ').trim(), un = String(r[cU] || '').trim(); if (!nm || /^\d+$/.test(nm)) continue;
+      if (st && !un) { sec = nm; continue; } if (!un) continue;
+      const q = cT >= 0 && String(r[cT] || '').trim() ? num(r[cT]) : dc.reduce((a, j) => a + num(r[j]), 0); let last = ''; dc.forEach(j => { if (num(r[j])) last = H[j].trim(); });
+      items.push({ k: fold2(sec) + '|' + fold2(nm), name: nm, unit: un, sec, q, last }); }
+    return items;
+  }
+  const vtGuess = (it, mats) => { const n = fold2(it.name), sc = fold2(it.sec), u = fold2(it.unit), find = re => (mats.find(m => re.test(fold2(m.name))) || {}).name || '', cay = /cay/.test(u);
+    const dk = (n.match(/^d\s?(\d{1,2})\b/) || [])[1], kgc = d => Math.round(0.00617 * d * d * 11.7 * 100) / 100;
+    if (/^xi mang/.test(n)) return { m: find(/^xi mang/), f: /tan/.test(u) ? 1000 : 1 };
+    if (/gach 6 lo/.test(n) && /de mi|90x135x100/.test(n)) return { m: find(/^gach 6 lo 9/), f: 0.5 };
+    if (/gach 6 lo/.test(n) && /lon|90x135x200|95x135/.test(n)) return { m: find(/^gach 6 lo 9/), f: 1 };
+    if (/gach 6 lo/.test(n) && /nho|75x105/.test(n)) return { m: find(/^gach 6 lo 7/), f: 1 };
+    if (/gach (the|dac)/.test(n)) return { m: find(/^gach dac/), f: 1 };
+    if (/^cat/.test(n)) return { m: find(/^cat xay/), f: 1 };
+    if (/^da 1x2/.test(n)) return { m: find(/^da 1x2/), f: 1 };
+    if (/thep buoc/.test(n)) return { m: find(/^thep buoc/), f: 1 };
+    if (dk && /thep/.test(sc)) return { m: find(+dk <= 10 ? /^thep ≤10|^thep <=10/ : /^thep >10 \(/), f: cay ? kgc(+dk) : 1 };
+    if (/xop/.test(n)) return { m: find(/^xop/), f: /tam/.test(u) ? 0.72 : 1 };
+    return { m: '', f: 1 }; };
+  const vtMapOf = (S, it) => { const o = (S.vtmap || {})[it.k]; return o ? { m: o.m || '', f: o.f == null ? 1 : num(o.f) || 0 } : vtGuess(it, (S.vtdt && S.vtdt.mats) || []); };
+  let vtBusy = 0;
+  async function vtFetch(S, quiet) {
+    const u = String((S.vtnk || {}).url || ''), id = (u.match(/\/d\/([\w-]{20,})/) || [])[1], gid = (u.match(/gid=(\d+)/) || [])[1] || '0';
+    if (!id) { if (!quiet) toast('⚠ Link Google Sheet chưa đúng'); return; } if (vtBusy) return; vtBusy = 1; if (!quiet) toast('⏳ Đang lấy số nhập kho…');
+    try { const r = await fetch('https://docs.google.com/spreadsheets/d/' + id + '/export?format=csv&gid=' + gid, { cache: 'no-store' }); if (!r.ok) throw new Error('Google trả lỗi ' + r.status + ' – kiểm tra link có chia sẻ "Bất kỳ ai có đường liên kết"');
+      const items = vtNkParse(await r.text()); S.vtnk = { ...S.vtnk, at: Date.now(), items }; save(); render(true); if (!quiet) toast('✅ Đã lấy ' + items.length + ' dòng vật tư nhập kho'); }
+    catch (e) { if (!quiet) dialog('⚠ Chưa lấy được số nhập kho', b => b.append($('p', 'sb-p', String(e && e.message || e))), () => {}, 'Đóng'); }
+    finally { vtBusy = 0; }
+  }
   function vtCalc(S) {
     const D = S.vtdt; if (!D || !Array.isArray(D.mats) || !D.rows) return null;
-    const A = new Map((S.vtt || []).map(x => [x.id, num(x.q)]));
-    const out = D.rows.map(r => D.mats.map(m => A.get(vtId(r.f, m.name)) || 0)), use = D.mats.map((_, j) => out.reduce((a, x) => a + x[j], 0));
+    const mk = D.mats.map(m => fold2(m.name)), inn = D.mats.map(() => 0), src = D.mats.map(() => []);
+    ((S.vtnk || {}).items || []).forEach(it => { const M = vtMapOf(S, it), j = mk.indexOf(fold2(M.m)); if (j < 0 || !it.q) return; inn[j] += it.q * M.f; src[j].push(it); });
+    const T = new Map((S.vtton || []).map(x => [x.id, x])), ton = mk.map(k => T.has(k) ? num(T.get(k).q) : null), use = inn.map((v, j) => v - (ton[j] || 0));
     const pc = vtPctXay(S), pf = D.rows.map(r => pc(r.f));
     const tot = D.mats.map((_, j) => D.rows.reduce((a, r) => a + (+r.v[j] || 0), 0)), now = D.mats.map((_, j) => D.rows.reduce((a, r, i) => a + (+r.v[j] || 0) * (pf[i] || 0) / 100, 0));
-    return { D, out, use, tot, now, pf };
+    return { D, mk, inn, ton, use, tot, now, pf, src };
   }
   const vtOver = S => { const C = vtCalc(S); if (!C) return []; return C.D.mats.map((m, j) => ({ m, j, p: C.now[j] > 0 ? Math.round((C.use[j] / C.now[j] - 1) * 100) : 0 })).filter(x => C.use[x.j] && C.now[x.j] > 0 && x.p > 5); };
   function vtView(W, S) {
-    const C = vtCalc(S), h = sec(W, '📊 Kiểm soát vật tư theo dự trù', C ? 'Nguồn: ' + (C.D.src || 'file dự trù') + ' · ' + C.D.rows.length + ' tầng × ' + C.D.mats.length + ' vật tư' : 'Nạp file DỰ TRÙ VẬT TƯ THEO TẦNG để so khối lượng');
+    const C = vtCalc(S), h = sec(W, '📊 Kiểm soát vật tư theo dự trù', C ? 'Nguồn dự trù: ' + (C.D.src || 'file dự trù') + ' · ' + C.D.rows.length + ' tầng × ' + C.D.mats.length + ' vật tư' : 'Nạp file DỰ TRÙ VẬT TƯ THEO TẦNG để so khối lượng');
     if (!RO && !WEB) { const b = $('button', 'sb-btn ghost sm', '📥 Nạp dự trù từ Excel'); b.type = 'button'; b.addEventListener('click', () => vtImport(S)); h.append(b); }
     if (!C) { W.append($('div', 'sb-note', 'Chưa có dự trù. Bấm 📥 Nạp dự trù từ Excel → chọn file dự trù vật tư theo tầng (sheet có dòng tiêu đề "Tầng | Gạch … | Xi măng …").')); return; }
+    // nguồn số thực tế: Google Sheet nhập kho
+    const N = S.vtnk || {}, bar = $('div', 'sb-vtsrc'), li = $('input', 'sb-in'); li.type = 'url'; li.value = N.url || ''; li.placeholder = 'Dán link Google Sheet "VẬT TƯ NHẬP KHO CT" (chia sẻ: bất kỳ ai có đường liên kết)'; li.setAttribute('aria-label', 'Link Google Sheet nhập kho');
+    if (RO) li.readOnly = true; else li.addEventListener('change', () => { S.vtnk = { ...(S.vtnk || {}), url: li.value.trim(), at: 0 }; save(); vtFetch(S); });
+    bar.append($('b', '', '📗 Số nhập kho (Google Sheet)'), li);
+    if (!RO && N.url) { const rb = $('button', 'sb-btn sm', '↻ Lấy số mới'); rb.type = 'button'; rb.addEventListener('click', () => vtFetch(S)); bar.append(rb); }
+    bar.append($('small', '', N.at ? 'cập nhật ' + new Date(N.at).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }) + ' · ' + (N.items || []).length + ' dòng' : N.url ? 'chưa lấy được số' : 'chưa có link'));
+    if (N.url) { const op = $('a', 'sb-btn ghost sm', '↗ Mở Sheet'); op.href = N.url; op.target = '_blank'; op.rel = 'noopener'; bar.append(op); }
+    W.append(bar);
+    if (!RO && N.url && (!N.at || Date.now() - N.at > 30 * 60e3)) setTimeout(() => vtFetch(S, true), 0);   // tự lấy lại khi số cũ hơn 30 phút
     // ① tổng theo vật tư
     const bx = $('div', 'sb-tw'), t = $('table', 'sb-t sb-vtk'), th = $('thead'), hr = $('tr');
-    [['Vật tư', ''], ['ĐVT', ''], ['Dự trù cả CT', 'r'], ['Dự trù đến nay', 'r'], ['Thực tế đã dùng', 'r sb-vta'], ['Vượt / Hụt so với đến nay', 'r'], ['Còn lại theo dự trù', 'r']].forEach(([l, c]) => hr.append($('th', c, l))); th.append(hr); t.append(th);
-    const tb = $('tbody');
-    C.D.mats.forEach((m, j) => { const tr = $('tr'), dv = C.use[j] - C.now[j], p = C.now[j] > 0 ? Math.round(dv / C.now[j] * 100) : null, rem = C.tot[j] - C.use[j];
-      tr.append($('td', 'sb-vtn', m.name), $('td', '', m.unit), $('td', 'r', vtFmt(C.tot[j])), $('td', 'r b', vtFmt(C.now[j])), $('td', 'r sb-vta', C.use[j] ? vtFmt(C.use[j]) : '–'),
+    [['Vật tư', ''], ['ĐVT', ''], ['Dự trù cả CT', 'r'], ['Được phép dùng đến nay', 'r'], ['Đã về (nhập kho)', 'r sb-vta'], ['Tồn kiểm kê', 'r'], ['Đã dùng', 'r sb-vta'], ['Chênh lệch', 'r'], ['Còn được đặt', 'r']].forEach(([l, c]) => hr.append($('th', c, l))); th.append(hr); t.append(th);
+    const tb = $('tbody'); S.vtton = Array.isArray(S.vtton) ? S.vtton : [];
+    C.D.mats.forEach((m, j) => { const tr = $('tr'), dv = C.use[j] - C.now[j], p = C.now[j] > 0 ? Math.round(dv / C.now[j] * 100) : null, rem = C.tot[j] - C.inn[j];
+      const ve = $('td', 'r sb-vta', C.inn[j] ? vtFmt(C.inn[j]) : '–'); if (C.src[j].length) ve.title = C.src[j].map(it => it.name + ': ' + vtFmt(it.q) + ' ' + it.unit + (it.last ? ' (lần cuối ' + it.last + ')' : '')).join('\n');
+      const tc = $('td', 'r'), ti = $('input', 'sb-in sb-vti' + (C.ton[j] != null ? ' on' : '')); ti.inputMode = 'decimal'; ti.value = C.ton[j] != null ? vtFmt(C.ton[j]) : ''; ti.setAttribute('aria-label', m.name + ' tồn kiểm kê'); if (!RO) ti.placeholder = 'đếm tồn';
+      if (RO) ti.readOnly = true; else ti.addEventListener('change', () => { const id = C.mk[j], v = ti.value.trim(); let x = S.vtton.find(z => z.id === id); if (!v) { if (x) S.vtton.splice(S.vtton.indexOf(x), 1); } else { if (!x) { x = { id }; S.vtton.push(x); } x.q = num(v); x.d = today(); } save(); dirty = true; setTimeout(() => render(), 0); });
+      if (C.ton[j] != null) { const z = S.vtton.find(x => x.id === C.mk[j]); if (z && z.d) ti.title = 'Kiểm kê ' + fd(z.d); } tc.append(ti);
+      tr.append($('td', 'sb-vtn', m.name), $('td', '', m.unit), $('td', 'r', vtFmt(C.tot[j])), $('td', 'r b', vtFmt(C.now[j])), ve, tc, $('td', 'r sb-vta', C.use[j] ? vtFmt(C.use[j]) : '–'),
         $('td', 'r ' + (!C.use[j] ? '' : p != null && p > 5 ? 'bad' : p != null && p < -5 ? 'warn' : 'ok'), !C.use[j] ? '–' : (dv > 0 ? '+' : dv < 0 ? '−' : '') + vtFmt(Math.abs(dv)) + (p != null ? ' (' + (p > 0 ? '+' : '') + p + '%)' : '')),
         $('td', 'r ' + (rem < 0 ? 'bad' : ''), (rem < 0 ? '−' : '') + vtFmt(Math.abs(rem)))); tb.append(tr); });
     t.append(tb); bx.append(t); W.append(bx);
-    W.append($('div', 'sb-note', 'Dự trù đến nay = dự trù từng tầng × % Công tác xây thực tế của tầng đó (📅 Tiến độ). Thực tế đã dùng = cộng các ô Thực tế ở bảng theo tầng bên dưới. Vượt > 5% → đỏ + 🚨 Cảnh báo; hụt > 5% → cam (kiểm lại số nhập).'));
-    // ② kiểm soát theo tầng – mỗi ô: dự trù + ô nhập THỰC TẾ (xanh), đỏ khi vượt
-    sec(W, '🏢 Kiểm soát theo tầng', 'Số trên = dự trù · ô xanh = thực tế đã dùng (gõ tay) · đỏ = vượt dự trù');
+    W.append($('div', 'sb-note', 'Được phép dùng đến nay = dự trù từng tầng × % Công tác xây thực tế (📅 Tiến độ). Đã về = cộng cột "Tổng nhập kho" trên Google Sheet (đã quy đổi đơn vị – rê chuột xem chi tiết). Đã dùng = Đã về − Tồn kiểm kê (chưa đếm tồn thì coi như dùng hết). Chênh lệch > 5% → đỏ + 🚨 Cảnh báo; hụt > 5% → cam. Còn được đặt = Dự trù cả CT − Đã về.'));
+    // ghép tên vật tư trên Sheet ↔ vật tư dự trù (tự đoán, sửa được)
+    if ((N.items || []).length) { const dt = $('details', 'sb-vtmap'), sm = $('summary', '', '🔗 Ghép tên vật tư trên Sheet với dự trù (' + N.items.filter(it => vtMapOf(S, it).m).length + '/' + N.items.length + ' dòng đã ghép)'); dt.append(sm);
+      const t3 = $('table', 'sb-t sb-vtx'), h3 = $('tr'); ['Nhóm', 'Tên trên Sheet', 'ĐVT', 'Tổng nhập', '→ Tính vào vật tư dự trù', 'Hệ số', '= Quy đổi'].forEach((l, i) => h3.append($('th', i === 3 || i >= 5 ? 'r' : '', l))); const tH = $('thead'); tH.append(h3); t3.append(tH);
+      const b3 = $('tbody'); N.items.forEach(it => { const M = vtMapOf(S, it), tr = $('tr', M.m ? '' : 'sb-vtoff'), sel = $('select', 'sb-in'); [['', '— không tính —'], ...C.D.mats.map(m => [m.name, m.name + (m.unit ? ' (' + m.unit + ')' : '')])].forEach(([v, l]) => { const o = $('option', '', l); o.value = v; sel.append(o); }); sel.value = M.m;
+        const fi = $('input', 'sb-in r'); fi.inputMode = 'decimal'; fi.value = String(M.f).replace('.', ','); fi.style.width = '70px';
+        const set = () => { S.vtmap = S.vtmap && typeof S.vtmap === 'object' ? S.vtmap : {}; S.vtmap[it.k] = { m: sel.value, f: num(fi.value) || 0 }; save(); render(true); };
+        if (RO) { sel.disabled = true; fi.readOnly = true; } else { sel.addEventListener('change', set); fi.addEventListener('change', set); }
+        const c5 = $('td'), c6 = $('td', 'r'); c5.append(sel); c6.append(fi);
+        tr.append($('td', '', it.sec), $('td', 'sb-vtn', it.name), $('td', '', it.unit), $('td', 'r', vtFmt(it.q)), c5, c6, $('td', 'r b', M.m ? vtFmt(it.q * M.f) : '–')); b3.append(tr); });
+      t3.append(b3); const w3 = $('div', 'sb-tw'); w3.append(t3); dt.append(w3, $('div', 'sb-note', 'Thép cây quy ra kg = 0,00617 × d² × 11,7 m (D10 ≈ 7,22 · D12 ≈ 10,39 kg/cây). Xốp tấm 1,2×0,6 = 0,72 m². Gạch 6 lỗ đề mi tính ½ viên lớn. Sửa hệ số / vật tư nếu khác.')); W.append(dt); }
+    // ② dự trù theo tầng (chỉ xem)
+    sec(W, '🏢 Dự trù vật tư theo tầng', 'Số dự trù từ file · cột tầng ghi % xây thực tế theo Tiến độ');
     const b2 = $('div', 'sb-tw'), t2 = $('table', 'sb-t sb-vtt'), th2 = $('thead'), h2 = $('tr');
     const cg = $('colgroup'); ['8%', ...C.D.mats.map(() => '')].forEach(w => { const c = $('col'); if (w) c.style.width = w; cg.append(c); }); t2.append(cg);
     h2.append($('th', '', 'Tầng')); C.D.mats.forEach(m => { const c = $('th', 'r', m.name); if (m.unit) c.append($('small', '', '(' + m.unit + ')')); h2.append(c); }); th2.append(h2); t2.append(th2);
-    const tb2 = $('tbody'); S.vtt = Array.isArray(S.vtt) ? S.vtt : [];
+    const tb2 = $('tbody');
     C.D.rows.forEach((r, i) => { const tr = $('tr'), fc = $('td', 'sb-vtn', r.f); if (C.pf[i] != null) fc.append($('small', '', 'xây ' + C.pf[i] + '%')); tr.append(fc);
-      C.D.mats.forEach((m, j) => { const dt = +r.v[j] || 0, a = C.out[i][j], c = $('td', 'r'), over = dt ? a > dt * 1.0001 : a > 0;
-        c.append($('span', 'sb-vtd', dt ? vtFmt(dt) : '–'));
-        const el = $('input', 'sb-in sb-vti' + (a ? ' on' : '') + (over ? ' bad' : '')); el.inputMode = 'decimal'; el.value = a ? vtFmt(a) : ''; el.setAttribute('aria-label', r.f + ' – ' + m.name + ' thực tế');
-        if (a && dt) el.title = Math.round(a / dt * 100) + '% dự trù'; if (!RO) el.placeholder = 'thực tế';
-        if (RO) el.readOnly = true; else el.addEventListener('change', () => { const id = vtId(r.f, m.name), v = num(el.value); let x = S.vtt.find(z => z.id === id); if (!x) { x = { id, f: r.f, m: m.name }; S.vtt.push(x); } x.q = v; save(); dirty = true; setTimeout(() => render(), 0); });
-        c.append(el); tr.append(c); }); tb2.append(tr); });
-    const ft = $('tr', 'sb-vtsum'); ft.append($('td', 'sb-vtn', 'TỔNG')); C.D.mats.forEach((m, j) => { const c = $('td', 'r'); c.append($('span', '', vtFmt(C.tot[j]))); if (C.use[j]) c.append($('small', 'sb-vta' + (C.use[j] > C.tot[j] ? ' bad' : ''), vtFmt(C.use[j]))); ft.append(c); }); tb2.append(ft);
+      C.D.mats.forEach((m, j) => { const dt = +r.v[j] || 0; tr.append($('td', 'r', dt ? vtFmt(dt) : '–')); }); tb2.append(tr); });
+    const ft = $('tr', 'sb-vtsum'); ft.append($('td', 'sb-vtn', 'TỔNG')); C.D.mats.forEach((m, j) => ft.append($('td', 'r', vtFmt(C.tot[j])))); tb2.append(ft);
     t2.append(tb2); b2.append(t2); W.append(b2);
     (C.D.extra || []).forEach(X => { sec(W, (/dinh muc/.test(fold2(X.name)) ? '📐 ' : '🧱 ') + X.title, X.note);
       const bx = $('div', 'sb-tw'), t = $('table', 'sb-t sb-vtx'), th = $('thead'), hr = $('tr'), pc = X.head.map(h => /%/.test(h) && !/\//.test(h));

@@ -728,3 +728,12 @@ input.sb-scode.man { color: #7A5AF8; }
 .sb-vtx td { padding: 5px 6px; font-variant-numeric: tabular-nums; }
 .sb-vtx td.sb-vtn { font-weight: 700; white-space: nowrap; }
 .sb-vtx tr.sb-vtsum td { background: #FFF4DC; font-weight: 800; }
+/* V2.2.47: nguồn Google Sheet nhập kho + ghép tên */
+.sb-vtsrc { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; background: #EEF8F1; border: 1px solid #CDE8D6; border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; }
+.sb-vtsrc b { color: var(--ok); white-space: nowrap; }
+.sb-vtsrc .sb-in { flex: 1; min-width: 260px; }
+.sb-vtsrc small { color: var(--soft); }
+.sb-vtk .sb-vti { width: 100%; min-width: 0; box-sizing: border-box; text-align: right; background: #F6F7F9; border-color: transparent; font-weight: 700; }
+.sb-vtk .sb-vti.on { color: var(--ink); background: #FFF4DC; }
+.sb-vtmap { margin: 8px 0 14px; } .sb-vtmap > summary { cursor: pointer; font-weight: 800; color: var(--ink); padding: 8px 2px; }
+.sb-vtx tr.sb-vtoff td { color: #9AA3AF; }
