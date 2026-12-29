@@ -1418,6 +1418,7 @@
     const D = S.vtdt; if (!D || !Array.isArray(D.mats) || !D.rows) return null;
     const mk = D.mats.map(m => fold2(m.name)), inn = D.mats.map(() => 0), src = D.mats.map(() => []);
     ((S.vtnk || {}).items || []).forEach(it => { const M = vtMapOf(S, it), j = mk.indexOf(fold2(M.m)); if (j < 0 || !it.q) return; inn[j] += it.q * M.f; src[j].push(it); });
+    { const jq = mk.findIndex(k => /quy doi cay d12/.test(k)), jk = mk.findIndex(k => /^thep >10 \(/.test(k)); if (jq >= 0 && jk >= 0 && !inn[jq] && inn[jk]) { inn[jq] = inn[jk] / 10.39; src[jq] = [{ name: 'Thép >10 đã về ' + vtFmt(inn[jk]) + ' kg ÷ 10,39 kg/cây', q: inn[jk], unit: 'kg', conv: 1 }]; } }   // V2.2.53: dòng cây D12 = thép >10 (kg) quy ra cây
     const T = new Map((S.vtton || []).map(x => [x.id, x])), ton = mk.map(k => T.has(k) ? num(T.get(k).q) : null), use = inn.map((v, j) => v - (ton[j] || 0));
     const pc = vtPctXay(S), pf = D.rows.map(r => pc(r.f)), pcn = vtPctXay(S, /cán nền/i), pfn = D.rows.map(r => pcn(r.f));
     const tot = D.mats.map((_, j) => D.rows.reduce((a, r) => a + (+r.v[j] || 0), 0)), now = D.mats.map((m, j) => { const P = /cán nền/i.test(m.name) ? pfn : pf; return D.rows.reduce((a, r, i) => a + (+r.v[j] || 0) * (P[i] || 0) / 100, 0); });
@@ -1446,7 +1447,8 @@
     const tb = $('tbody'); S.vtton = Array.isArray(S.vtton) ? S.vtton : [];
     C.D.mats.forEach((m, j) => { if (C.par[j] >= 0) return; const tr = $('tr'), dv = C.use[j] - C.now[j], p = C.now[j] > 0 ? Math.round(dv / C.now[j] * 100) : null, rem = C.tot[j] - C.inn[j];
       const ve = $('td', 'r sb-vta', C.inn[j] ? vtFmt(C.inn[j]) : '–'); if (C.src[j].length) { ve.title = C.src[j].map(it => it.name + ': ' + vtFmt(it.q) + ' ' + it.unit + (it.last ? ' (lần cuối ' + it.last + ')' : '')).join('\n');
-        if (C.src[j].length > 1 || C.src[j].some(it => vtMapOf(S, it).f !== 1)) C.src[j].forEach(it => { const f = vtMapOf(S, it).f; ve.append($('small', 'sb-vtsrcl', (t0 => t0.length > 26 ? t0.slice(0, 24) + '…' : t0)(it.name.replace(/\s*\(.*?\)\s*/g, ' ').trim()) + ': ' + vtFmt(it.q) + ' ' + it.unit + (f !== 1 ? ' ×' + String(f).replace('.', ',') : ''))); }); }   // V2.2.48: ghi rõ từng dòng Sheet cộng vào
+        if (C.src[j].length > 1 || C.src[j].some(it => it.conv || vtMapOf(S, it).f !== 1)) C.src[j].forEach(it => { if (it.conv) { ve.append($('small', 'sb-vtsrcl', it.name)); return; } const f = vtMapOf(S, it).f, nm = (t0 => t0.length > 26 ? t0.slice(0, 24) + '…' : t0)(it.name.replace(/\s*\(.*?\)\s*/g, ' ').trim());
+          ve.append($('small', 'sb-vtsrcl', nm + ': ' + vtFmt(it.q) + ' ' + it.unit + (f !== 1 ? ' = ' + vtFmt(it.q * f) + ' ' + (m.unit || '') : ''))); }); }   // V2.2.53: quy đổi ghi rõ ra đơn vị của dòng (vd 15 cây = 108 kg)   // V2.2.48: ghi rõ từng dòng Sheet cộng vào
       const tc = $('td', 'r'), ti = $('input', 'sb-in sb-vti' + (C.ton[j] != null ? ' on' : '')); ti.inputMode = 'decimal'; ti.value = C.ton[j] != null ? vtFmt(C.ton[j]) : ''; ti.setAttribute('aria-label', m.name + ' tồn kiểm kê'); if (!RO) ti.placeholder = 'đếm tồn';
       if (RO) ti.readOnly = true; else ti.addEventListener('change', () => { const id = C.mk[j], v = ti.value.trim(); let x = S.vtton.find(z => z.id === id); if (!v) { if (x) S.vtton.splice(S.vtton.indexOf(x), 1); } else { if (!x) { x = { id }; S.vtton.push(x); } x.q = num(v); x.d = today(); } save(); dirty = true; setTimeout(() => render(), 0); });
       if (C.ton[j] != null) { const z = S.vtton.find(x => x.id === C.mk[j]); if (z && z.d) ti.title = 'Kiểm kê ' + fd(z.d); } tc.append(ti);
