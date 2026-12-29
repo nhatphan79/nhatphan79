@@ -2149,6 +2149,7 @@
       k.append(kpi(lb, done + '/' + F.length + ' tầng', late ? late + ' tầng trễ chưa làm' : slow ? slow + ' tầng làm chậm' : 'không trễ', late ? 'bad' : slow ? 'warn' : 'good')); }); W.append(k);
     const get = x => { let r = mbRow(S, x.f); if (!r) { r = { id: uid(), f: x.f }; S.mbs.push(r); } return r; };
     const box = $('div', 'sb-tw'), t = $('table', 'sb-t sb-mb'), th = $('thead'), h1 = $('tr'), h2 = $('tr');
+    { const cg = $('colgroup'); ['32px', '10%', ...[0, 1, 2].flatMap(() => ['9.5%', '9.5%', '6.5%']), ''].forEach(w => { const c = $('col'); if (w) c.style.width = w; cg.append(c); }); t.append(cg); }   // V2.2.40: cột co theo khung – không kéo ngang
     const c0 = $('th', 'n', '#'), c1 = $('th', '', 'Tầng'); c0.rowSpan = c1.rowSpan = 2; h1.append(c0, c1);
     MBS.forEach(([, lb]) => { const c = $('th', 'sb-mbg', lb); c.colSpan = 3; h1.append(c); ['KH', 'Thực tế', 'So KH'].forEach((l, i) => h2.append($('th', i ? '' : 'sb-mbg', l))); });
     const cn = $('th', '', 'Ghi chú / biên bản'); cn.rowSpan = 2; h1.append(cn); th.append(h1, h2); t.append(th);
