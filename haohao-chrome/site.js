@@ -1436,7 +1436,7 @@
     if (!RO && N.url && (!N.at || Date.now() - N.at > 30 * 60e3)) setTimeout(() => vtFetch(S, true), 0);   // tự lấy lại khi số cũ hơn 30 phút
     // ① tổng theo vật tư
     const bx = $('div', 'sb-tw'), t = $('table', 'sb-t sb-vtk'), th = $('thead'), hr = $('tr');
-    [['Vật tư', ''], ['ĐVT', ''], ['Dự trù cả CT', 'r'], ['Được phép dùng đến nay', 'r'], ['Đã về (nhập kho)', 'r sb-vta'], ['Tồn kiểm kê', 'r'], ['Đã dùng', 'r sb-vta'], ['Chênh lệch', 'r'], ['Còn được đặt', 'r']].forEach(([l, c]) => hr.append($('th', c, l))); th.append(hr); t.append(th);
+    [['Vật tư', ''], ['ĐVT', ''], ['Dự trù cả CT', 'r'], ['Định mức theo KL đã xây', 'r'], ['Đã về (nhập kho)', 'r sb-vta'], ['Tồn kiểm kê', 'r'], ['Đã dùng', 'r sb-vta'], ['Chênh lệch', 'r'], ['Còn được đặt', 'r']].forEach(([l, c]) => hr.append($('th', c, l))); th.append(hr); t.append(th);
     const tb = $('tbody'); S.vtton = Array.isArray(S.vtton) ? S.vtton : [];
     C.D.mats.forEach((m, j) => { const tr = $('tr'), dv = C.use[j] - C.now[j], p = C.now[j] > 0 ? Math.round(dv / C.now[j] * 100) : null, rem = C.tot[j] - C.inn[j];
       const ve = $('td', 'r sb-vta', C.inn[j] ? vtFmt(C.inn[j]) : '–'); if (C.src[j].length) { ve.title = C.src[j].map(it => it.name + ': ' + vtFmt(it.q) + ' ' + it.unit + (it.last ? ' (lần cuối ' + it.last + ')' : '')).join('\n');
@@ -1448,7 +1448,7 @@
         $('td', 'r ' + (!C.use[j] ? '' : p != null && p > 5 ? 'bad' : p != null && p < -5 ? 'warn' : 'ok'), !C.use[j] ? '–' : (dv > 0 ? '+' : dv < 0 ? '−' : '') + vtFmt(Math.abs(dv)) + (p != null ? ' (' + (p > 0 ? '+' : '') + p + '%)' : '')),
         $('td', 'r ' + (rem < 0 ? 'bad' : ''), (rem < 0 ? '−' : '') + vtFmt(Math.abs(rem)))); tb.append(tr); });
     t.append(tb); bx.append(t); W.append(bx);
-    W.append($('div', 'sb-note', 'Được phép dùng đến nay = dự trù từng tầng × % Công tác xây thực tế (📅 Tiến độ). Đã về = cộng cột "Tổng nhập kho" trên Google Sheet (đã quy đổi đơn vị – rê chuột xem chi tiết). Đã dùng = Đã về − Tồn kiểm kê (chưa đếm tồn thì coi như dùng hết). Chênh lệch > 5% → đỏ + 🚨 Cảnh báo; hụt > 5% → cam. Còn được đặt = Dự trù cả CT − Đã về.'));
+    W.append($('div', 'sb-note', 'Định mức theo KL đã xây = dự trù từng tầng × % Công tác xây thực tế (📅 Tiến độ) – xây tới đâu được dùng vật tư tới đó. Đã về = cộng cột "Tổng nhập kho" trên Google Sheet (đã quy đổi đơn vị – rê chuột xem chi tiết). Đã dùng = Đã về − Tồn kiểm kê (chưa đếm tồn thì coi như dùng hết). Chênh lệch > 5% → đỏ + 🚨 Cảnh báo; hụt > 5% → cam. Còn được đặt = Dự trù cả CT − Đã về.'));
     // ghép tên vật tư trên Sheet ↔ vật tư dự trù (tự đoán, sửa được)
     if ((N.items || []).length) { const dt = $('details', 'sb-vtmap'), sm = $('summary', '', '🔗 Ghép tên vật tư trên Sheet với dự trù (' + N.items.filter(it => vtMapOf(S, it).m).length + '/' + N.items.length + ' dòng đã ghép)'); dt.append(sm);
       const t3 = $('table', 'sb-t sb-vtx'), h3 = $('tr'); ['Nhóm', 'Tên trên Sheet', 'ĐVT', 'Tổng nhập', '→ Tính vào vật tư dự trù', 'Hệ số', '= Quy đổi'].forEach((l, i) => h3.append($('th', i === 3 || i >= 5 ? 'r' : '', l))); const tH = $('thead'); tH.append(h3); t3.append(tH);
