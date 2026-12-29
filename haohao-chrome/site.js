@@ -1334,6 +1334,17 @@
   //   S.vtdt = { src, at, mats: [{ name, unit }], rows: [{ f: tầng, v: [số theo mats] }] } – nạp từ file "DỰ TRÙ VẬT TƯ THEO TẦNG"
   //   Thực tế theo tầng = phiếu XUẤT kho có "Cho tầng" (x.fl) · Đã nhập / Đã dùng = cộng Nhập / Xuất theo tên vật tư (đúng tên trong danh sách dự trù)
   const vtK = t => fold2(t).replace(/^tang\s+/, '').replace(/^ham\s+/, 'ham ');
+  // V2.2.46: nạp kèm các sheet ĐỊNH MỨC + KL XÂY THEO TẦNG (bảng xem, giữ nguyên số trong file)
+  function vtExtra(wb, main) {
+    const out = [];
+    wb.SheetNames.forEach(n => { if (n === main || !/dinh muc|kl xay|khoi luong/.test(fold2(n))) return;
+      const a = XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true, defval: '' }), ne = r => (r || []).filter(c => String(c).trim() !== '').length;
+      const hi = a.findIndex(r => ne(r) >= 4); if (hi < 0) return; const W = a[hi].length; let e = hi + 1; while (e < a.length && ne(a[e])) e++;
+      const cut = r => r.slice(0, W).map(c => typeof c === 'number' ? Math.round(c * 1e6) / 1e6 : String(c).trim());
+      out.push({ name: n, title: String((a[0] || [])[0] || n).trim(), note: hi > 1 ? String((a[1] || [])[0] || '').trim() : '', head: cut(a[hi]).map(x => String(x)), rows: a.slice(hi + 1, e).map(cut),
+        foot: a.slice(e).filter(ne).map(r => r.filter(c => String(c).trim() !== '').map(c => typeof c === 'number' ? String(Math.round(c * 1000) / 1000).replace('.', ',') : String(c).trim()).join(' ')) }); });
+    return out;
+  }
   function vtParse(wb) {
     for (const n of wb.SheetNames) {
       const a = XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true, defval: '' });
@@ -1345,7 +1356,7 @@
       const rows = [];
       for (let r = hi + 1; r < a.length; r++) { const f = String(a[r][0] || '').trim(); if (!f) continue; if (/^(tổng|tối đa|chênh|ghi chú)/i.test(f)) break;
         const v = cols.map(c => { const x = a[r][c]; return typeof x === 'number' ? x : num(x); }); if (v.some(x => x)) rows.push({ f, v }); }
-      if (rows.length && mats.length) return { sheet: n, mats, rows };
+      if (rows.length && mats.length) return { sheet: n, mats, rows, extra: vtExtra(wb, n) };
     }
     throw new Error('Không thấy bảng dự trù (dòng tiêu đề bắt đầu bằng "Tầng" + các cột vật tư)');
   }
@@ -1355,8 +1366,8 @@
     try {
       if (!window.XLSX) await new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = 'lib/xlsx/xlsx.full.min.js'; sc.onload = ok; sc.onerror = () => no(new Error('thiếu thư viện Excel')); document.head.append(sc); });
       const P = vtParse(XLSX.read(await f.arrayBuffer(), { type: 'array' }));
-      if (!confirm('Nạp dự trù vật tư từ ' + f.name + ':\n' + P.rows.length + ' tầng × ' + P.mats.length + ' vật tư.' + (S.vtdt ? '\nBảng dự trù cũ (' + (S.vtdt.src || '') + ') sẽ được thay.' : '') + '\n\nPhiếu nhập / xuất đã ghi giữ nguyên.')) return;
-      S.vtdt = { src: f.name, at: Date.now(), mats: P.mats, rows: P.rows }; save(); render(true); toast('📥 Đã nạp dự trù ' + P.rows.length + ' tầng × ' + P.mats.length + ' vật tư');
+      if (!confirm('Nạp dự trù vật tư từ ' + f.name + ':\n' + P.rows.length + ' tầng × ' + P.mats.length + ' vật tư.' + (S.vtdt ? '\nBảng dự trù cũ (' + (S.vtdt.src || '') + ') sẽ được thay.' : '') + (P.extra.length ? '\nKèm: ' + P.extra.map(x => x.name).join(', ') + '.' : '') + '\n\nSố THỰC TẾ anh đã nhập theo tầng giữ nguyên.')) return;
+      S.vtdt = { src: f.name, at: Date.now(), mats: P.mats, rows: P.rows, extra: P.extra }; save(); render(true); toast('📥 Đã nạp dự trù ' + P.rows.length + ' tầng × ' + P.mats.length + ' vật tư');
     } catch (e) { dialog('⚠ Chưa nạp được file', b => b.append($('p', 'sb-p', String(e && e.message || e))), () => {}, 'Đóng'); }
   }
   const vtFmt = v => { v = +v || 0; return Math.abs(v) >= 100 ? Math.round(v).toLocaleString('vi-VN') : (Math.round(v * 10) / 10).toLocaleString('vi-VN'); };
@@ -1401,6 +1412,13 @@
         c.append(el); tr.append(c); }); tb2.append(tr); });
     const ft = $('tr', 'sb-vtsum'); ft.append($('td', 'sb-vtn', 'TỔNG')); C.D.mats.forEach((m, j) => { const c = $('td', 'r'); c.append($('span', '', vtFmt(C.tot[j]))); if (C.use[j]) c.append($('small', 'sb-vta' + (C.use[j] > C.tot[j] ? ' bad' : ''), vtFmt(C.use[j]))); ft.append(c); }); tb2.append(ft);
     t2.append(tb2); b2.append(t2); W.append(b2);
+    (C.D.extra || []).forEach(X => { sec(W, (/dinh muc/.test(fold2(X.name)) ? '📐 ' : '🧱 ') + X.title, X.note);
+      const bx = $('div', 'sb-tw'), t = $('table', 'sb-t sb-vtx'), th = $('thead'), hr = $('tr'), pc = X.head.map(h => /%/.test(h) && !/\//.test(h));
+      X.head.forEach((h, i) => hr.append($('th', i && X.rows.some(r => typeof r[i] === 'number') ? 'r' : '', h))); th.append(hr); t.append(th);
+      const tb = $('tbody'); X.rows.forEach(r => { const sum = /^(tổng|kl hợp đồng|chênh)/i.test(String(r[0])), tr = $('tr', sum ? 'sb-vtsum' : '');
+        r.forEach((v, i) => tr.append($('td', typeof v === 'number' ? 'r' : i === 0 ? 'sb-vtn' : '', typeof v === 'number' ? (pc[i] && Math.abs(v) <= 1 ? (Math.round(v * 1000) / 10).toLocaleString('vi-VN') + '%' : v === 0 ? '–' : Math.abs(v) >= 100 ? (Math.round(v * 100) / 100).toLocaleString('vi-VN') : (Math.round(v * 1000) / 1000).toLocaleString('vi-VN')) : v))); tb.append(tr); });
+      t.append(tb); bx.append(t); W.append(bx); if (X.foot && X.foot.length) W.append($('div', 'sb-note', X.foot.join(' · '))); });
+    if (!(C.D.extra || []).length && !RO && !WEB) W.append($('div', 'sb-note', 'Bảng Định mức và KL xây theo tầng: bấm 📥 Nạp dự trù từ Excel lần nữa (cùng file) để hiện thêm – số thực tế đã nhập giữ nguyên.'));
   }
 
   // V2.2.45: tab Vật tư chỉ còn kiểm soát theo dự trù (bỏ Nhu cầu & đề xuất, Nhập – xuất, Tồn kho – dữ liệu cũ vẫn giữ trong S.mats / S.stock)
