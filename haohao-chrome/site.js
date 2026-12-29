@@ -2151,18 +2151,18 @@
     const box = $('div', 'sb-tw'), t = $('table', 'sb-t sb-mb'), th = $('thead'), h1 = $('tr'), h2 = $('tr');
     { const cg = $('colgroup'); ['32px', '10%', ...[0, 1, 2].flatMap(() => ['9.5%', '9.5%', '6.5%']), ''].forEach(w => { const c = $('col'); if (w) c.style.width = w; cg.append(c); }); t.append(cg); }   // V2.2.40: cột co theo khung – không kéo ngang
     const c0 = $('th', 'n', '#'), c1 = $('th', '', 'Tầng'); c0.rowSpan = c1.rowSpan = 2; h1.append(c0, c1);
-    MBS.forEach(([, lb]) => { const c = $('th', 'sb-mbg', lb); c.colSpan = 3; h1.append(c); ['KH', 'Thực tế', 'So KH'].forEach((l, i) => h2.append($('th', i ? '' : 'sb-mbg', l))); });
+    MBS.forEach(([, lb]) => { const c = $('th', 'sb-mbg', lb); c.colSpan = 3; h1.append(c); ['KH', 'Thực tế', 'So KH'].forEach((l, i) => h2.append($('th', i === 1 ? 'sb-mba' : i ? '' : 'sb-mbg', l))); });
     const cn = $('th', '', 'Ghi chú / biên bản'); cn.rowSpan = 2; h1.append(cn); th.append(h1, h2); t.append(th);
     const tb = $('tbody');
     F.forEach((x, i) => { const r = mbRow(S, x.f), tr = $('tr'); tr.append($('td', 'n', String(i + 1)), $('td', 'sb-mbf', x.f));
       MBS.forEach(([kk, , , , , src]) => { const kh = mbKh(x, r, kk), a = (r && r['a' + kk]) || '', [tone, txt] = st(kh, a);
         const ki = $('input', 'sb-in sb-mbd' + (r && r['k' + kk] ? ' man' : '')); ki.type = 'date'; ki.value = kh; ki.setAttribute('aria-label', x.f + ' – KH');
         ki.title = x.kh[kk] ? 'KH theo tiến độ (' + src + '): ' + fd(x.kh[kk]) + (r && r['k' + kk] ? ' · đang sửa tay – xoá trắng để lấy lại' : ' · sửa tay được') : 'Tiến độ chưa có ' + src + ' – nhập tay';
-        const ai = $('input', 'sb-in sb-mbd'); ai.type = 'date'; ai.value = a; ai.setAttribute('aria-label', x.f + ' – ngày thực tế');
+        const ai = $('input', 'sb-in sb-mbd sb-mba' + (a ? ' on' : '')); ai.type = 'date'; ai.value = a; ai.setAttribute('aria-label', x.f + ' – ngày thực tế');
         if (RO) ki.readOnly = ai.readOnly = true; else {
           ki.addEventListener('change', () => { const R = get(x), v = ki.value; if (!v || v === x.kh[kk]) delete R['k' + kk]; else R['k' + kk] = v; save(); setTimeout(() => render(true), 0); });
           ai.addEventListener('change', () => { const R = get(x); if (ai.value) R['a' + kk] = ai.value; else delete R['a' + kk]; save(); setTimeout(() => render(true), 0); }); }
-        const c1 = $('td', 'sb-mbg'), c2 = $('td'); c1.append(ki); c2.append(ai); tr.append(c1, c2, $('td', 'sb-mbs ' + tone, txt)); });
+        const c1 = $('td', 'sb-mbg'), c2 = $('td', 'sb-mba'); c1.append(ki); c2.append(ai); tr.append(c1, c2, $('td', 'sb-mbs ' + tone, txt)); });
       const ni = $('input', 'sb-in'); ni.type = 'text'; ni.value = (r && r.note) || ''; ni.setAttribute('aria-label', x.f + ' – ghi chú'); if (!RO) ni.placeholder = 'số biên bản, lý do chậm…';
       if (RO) ni.readOnly = true; else ni.addEventListener('change', () => { const R = get(x); R.note = ni.value.trim(); save(); });
       const cN = $('td'); cN.append(ni); tr.append(cN); tb.append(tr); });

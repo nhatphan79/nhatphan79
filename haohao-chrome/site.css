@@ -696,3 +696,7 @@ input.sb-scode.man { color: #7A5AF8; }
 .sb-mb .sb-mbd.man { box-shadow: inset 0 0 0 1.5px var(--acc); }
 .sb-mb td.sb-mbs { font-weight: 700; color: var(--soft); }
 .sb-mb td.sb-mbs.bad { color: var(--bad); } .sb-mb td.sb-mbs.good { color: var(--ok); } .sb-mb td.sb-mbs.warn { color: var(--warn); }
+.sb-mb th.sb-mba { color: var(--ok); }   /* V2.2.41: cột Thực tế màu xanh */
+.sb-mb td.sb-mba { background: #EEF8F1; }
+.sb-mb .sb-mba.sb-in { color: var(--ok); font-weight: 700; background: transparent; }
+.sb-mb .sb-mba.sb-in:not(.on) { color: #9AA3AF; font-weight: 400; }
