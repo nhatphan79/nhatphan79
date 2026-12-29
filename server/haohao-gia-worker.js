@@ -595,8 +595,8 @@ await env.DB.prepare('UPDATE sbz SET dsent = ? WHERE email = ?').bind(JSON.strin
    Người được chia sẻ: GET /sb/shared → các công trình được chia sẻ · GET|PUT /sb?ns=g&o=<gmail chủ>&s=<mã> (giống /sb, đồng bộ 3 chiều)
    – chỉ nhận các mục SB_GV (không có chi phí / dòng tiền / hồ sơ), chỉ ghi được các mục SB_GW vào đúng công trình đó của chủ. */
 // V1.7.5: người được chia sẻ thấy Tiến độ · Nhân lực · Vật tư · Báo cáo · QA/QC Shop (anh Nhật 09/11) – vẫn không có chi phí, hợp đồng, thanh toán, thư mục máy
-const SB_GV = ['id', 'code', 'name', 'owner', 'addr', 'start', 'end', 'phase', 'plan', 'tasks', 'issues', 'mats', 'stock', 'logs', 'teams', 'roles', 'dayers', 'staff', 'hist', 'reports', 'subs', 'qas', 'subPre', 'subMig', 'dmvt', 'mbs', 'vtdt', 'vtt', 'vtnk', 'vtmap', 'vtton'];   // Thông tin: chỉ danh mục vật tư duyệt (không chia sẻ hồ sơ thanh toán)
-const SB_GW = ['plan', 'tasks', 'issues', 'mats', 'stock', 'logs', 'teams', 'roles', 'dayers', 'subs', 'qas', 'dmvt', 'reports', 'mbs', 'vtdt', 'vtt', 'vtnk', 'vtmap', 'vtton'];   // V2.2.43: + Bàn giao MB (anh Nhật 29/12)   // V2.0.2: thành viên lưu được Báo cáo
+const SB_GV = ['id', 'code', 'name', 'owner', 'addr', 'start', 'end', 'phase', 'plan', 'tasks', 'issues', 'mats', 'stock', 'logs', 'teams', 'roles', 'dayers', 'staff', 'hist', 'reports', 'subs', 'qas', 'subPre', 'subMig', 'dmvt', 'mbs', 'vtdt', 'vtt', 'vtnk', 'vtmap', 'vtton', 'vtsub'];   // Thông tin: chỉ danh mục vật tư duyệt (không chia sẻ hồ sơ thanh toán)
+const SB_GW = ['plan', 'tasks', 'issues', 'mats', 'stock', 'logs', 'teams', 'roles', 'dayers', 'subs', 'qas', 'dmvt', 'reports', 'mbs', 'vtdt', 'vtt', 'vtnk', 'vtmap', 'vtton', 'vtsub'];   // V2.2.43: + Bàn giao MB (anh Nhật 29/12)   // V2.0.2: thành viên lưu được Báo cáo
 // V2.0.2 (anh Nhật 14/11): quyền 'f' = Toàn quyền – thấy + nhập mọi mục của công trình (chi phí, Quản lý chi phí, hồ sơ…), trừ các khoá dưới
 const SB_GFX = ['id', 'code', 'owner', 'gRole'];
 async function sbshInit(env) {

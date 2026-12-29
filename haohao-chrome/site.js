@@ -139,7 +139,7 @@
       plan: PHASES0.map((g, i) => ({ id: uid(), g, t: g, s: addD(s0, i * 30), e: addD(s0, i * 30 + 29), pct: 0, mile: i === 1 || i === 5 })),
       tasks: [], logs: [], teams: [], mats: [], stock: [], budget: [], costs: [], incomes: [], issues: [], docs: [] };
   }
-  const fix = s => { ['plan', 'tasks', 'logs', 'teams', 'staff', 'mats', 'stock', 'budget', 'costs', 'incomes', 'issues', 'docs', 'shops', 'qas', 'subs', 'dmvt', 'mbs', 'vtt', 'vtton'].forEach(k => { if (!Array.isArray(s[k])) s[k] = []; }); subMig(s); hdDef(s); return s; };
+  const fix = s => { ['plan', 'tasks', 'logs', 'teams', 'staff', 'mats', 'stock', 'budget', 'costs', 'incomes', 'issues', 'docs', 'shops', 'qas', 'subs', 'dmvt', 'mbs', 'vtt', 'vtton', 'vtsub'].forEach(k => { if (!Array.isArray(s[k])) s[k] = []; }); subMig(s); hdDef(s); return s; };
   // V1.9.3: công trình Polaris – địa chỉ + chủ đầu tư mặc định theo HĐ 0711/2026/HĐXD/TTĐN-ACON (ô đang trống thì tự điền, anh sửa ở ✏️)
   const HD_POL = { addr: 'Thửa đất số 14, tờ bản đồ số 56, lô B3 thuộc khu phức hợp đô thị thương mại dịch vụ Royal Era 1, Phường Ngũ Hành Sơn, Thành phố Đà Nẵng', owner: 'Công ty TNHH Tân Thủy Đà Nẵng' };
   function hdDef(s) { if (!/polaris/i.test((s.code || '') + ' ' + (s.name || ''))) return; let ch = 0; if (!s.addr) { s.addr = HD_POL.addr; ch = 1; } if (!s.owner) { s.owner = HD_POL.owner; ch = 1; } if (ch && !RO) setTimeout(() => saveSoon(), 0); }
@@ -1418,7 +1418,12 @@
     const T = new Map((S.vtton || []).map(x => [x.id, x])), ton = mk.map(k => T.has(k) ? num(T.get(k).q) : null), use = inn.map((v, j) => v - (ton[j] || 0));
     const pc = vtPctXay(S), pf = D.rows.map(r => pc(r.f));
     const tot = D.mats.map((_, j) => D.rows.reduce((a, r) => a + (+r.v[j] || 0), 0)), now = D.mats.map((_, j) => D.rows.reduce((a, r, i) => a + (+r.v[j] || 0) * (pf[i] || 0) / 100, 0));
-    return { D, mk, inn, ton, use, tot, now, pf, src };
+    // V2.2.50: Xi măng + Cát xây trát = dòng TỔNG (nhận nhập kho) gồm dòng con Xây (dự trù tầng R00) · Trát · Cán nền (dự trù gõ tay, S.vtsub)
+    //   định mức theo KL: Trát × % trung bình Công tác xây trát, Cán nền × % trung bình Cán nền (📅 Tiến độ)
+    const avg = re => { const L = (S.plan || []).filter(p => re.test(p.t || '')); return L.length ? L.reduce((a, p) => a + Math.min(100, num(p.pct)), 0) / L.length : 0; }, pT = avg(/công tác xây|trát/i), pN = avg(/cán nền/i);
+    const SB = new Map((S.vtsub || []).map(x => [x.id, num(x.q)])), sub = mk.map((k, j) => /^(xi mang|cat xay)/.test(k) ? [['xay', '↳ Xây (dự trù tầng)', tot[j], now[j]], ['trat', '↳ Trát', SB.get(k + '|trat') || 0, (SB.get(k + '|trat') || 0) * pT / 100], ['can', '↳ Cán nền', SB.get(k + '|can') || 0, (SB.get(k + '|can') || 0) * pN / 100]] : null);
+    sub.forEach((L, j) => { if (!L) return; tot[j] = L.reduce((a, x) => a + x[2], 0); now[j] = L.reduce((a, x) => a + x[3], 0); });
+    return { D, mk, inn, ton, use, tot, now, pf, src, sub, pT, pN };
   }
   const vtOver = S => { const C = vtCalc(S); if (!C) return []; return C.D.mats.map((m, j) => ({ m, j, p: C.now[j] > 0 ? Math.round((C.use[j] / C.now[j] - 1) * 100) : 0 })).filter(x => C.use[x.j] && C.now[x.j] > 0 && x.p > 5); };
   function vtView(W, S) {
@@ -1446,9 +1451,15 @@
       if (C.ton[j] != null) { const z = S.vtton.find(x => x.id === C.mk[j]); if (z && z.d) ti.title = 'Kiểm kê ' + fd(z.d); } tc.append(ti);
       tr.append($('td', 'sb-vtn', m.name), $('td', '', m.unit), $('td', 'r', vtFmt(C.tot[j])), $('td', 'r b', vtFmt(C.now[j])), ve, tc, $('td', 'r sb-vta', C.use[j] ? vtFmt(C.use[j]) : '–'),
         $('td', 'r ' + (!C.use[j] ? '' : p != null && p > 5 ? 'bad' : p != null && p < -5 ? 'warn' : 'ok'), !C.use[j] ? '–' : (dv > 0 ? '+' : dv < 0 ? '−' : '') + vtFmt(Math.abs(dv)) + (p != null ? ' (' + (p > 0 ? '+' : '') + p + '%)' : '')),
-        $('td', 'r ' + (rem < 0 ? 'bad' : ''), (rem < 0 ? '−' : '') + vtFmt(Math.abs(rem)))); tb.append(tr); });
+        $('td', 'r ' + (rem < 0 ? 'bad' : ''), (rem < 0 ? '−' : '') + vtFmt(Math.abs(rem)))); tb.append(tr);
+      if (C.sub[j]) { tr.classList.add('sb-vttot'); tr.firstChild.textContent = m.name + ' – TỔNG';
+        C.sub[j].forEach(([k, lb, dt, nw]) => { const r2 = $('tr', 'sb-vtsub'), c3 = $('td', 'r');
+          if (k === 'xay') c3.append(vtFmt(dt)); else { const el = $('input', 'sb-in sb-vti' + (dt ? ' on' : '')); el.inputMode = 'decimal'; el.value = dt ? vtFmt(dt) : ''; el.setAttribute('aria-label', m.name + ' ' + lb + ' dự trù'); if (!RO) el.placeholder = 'nhập dự trù';
+            if (RO) el.readOnly = true; else el.addEventListener('change', () => { S.vtsub = Array.isArray(S.vtsub) ? S.vtsub : []; const id = C.mk[j] + '|' + k; let x = S.vtsub.find(z => z.id === id); if (!x) { x = { id }; S.vtsub.push(x); } x.q = num(el.value); save(); dirty = true; setTimeout(() => render(), 0); }); c3.append(el); }
+          const nm = $('td', 'sb-vtn', lb); if (k !== 'xay') nm.append($('small', '', k === 'trat' ? 'theo % xây trát TB ' + Math.round(C.pT) + '%' : 'theo % cán nền TB ' + Math.round(C.pN) + '%'));
+          r2.append(nm, $('td', '', m.unit), c3, $('td', 'r', dt ? vtFmt(nw) : '–'), $('td', 'sb-vta'), $('td'), $('td', 'sb-vta'), $('td'), $('td')); tb.append(r2); }); } });
     t.append(tb); bx.append(t); W.append(bx);
-    W.append($('div', 'sb-note', 'Định mức theo KL đã xây = dự trù từng tầng × % Công tác xây thực tế (📅 Tiến độ) – xây tới đâu được dùng vật tư tới đó. Đã về = cộng cột "Tổng nhập kho" trên Google Sheet (đã quy đổi đơn vị – rê chuột xem chi tiết). Đã dùng = Đã về − Tồn kiểm kê (chưa đếm tồn thì coi như dùng hết). Chênh lệch > 5% → đỏ + 🚨 Cảnh báo; hụt > 5% → cam. Còn được đặt = Dự trù cả CT − Đã về.'));
+    W.append($('div', 'sb-note', 'Định mức theo KL đã xây = dự trù từng tầng × % Công tác xây thực tế (📅 Tiến độ) – xây tới đâu được dùng vật tư tới đó. Đã về = cộng cột "Tổng nhập kho" trên Google Sheet (đã quy đổi đơn vị – rê chuột xem chi tiết). Đã dùng = Đã về − Tồn kiểm kê (chưa đếm tồn thì coi như dùng hết). Chênh lệch > 5% → đỏ + 🚨 Cảnh báo; hụt > 5% → cam. Còn được đặt = Dự trù cả CT − Đã về. Xi măng, Cát xây trát: dòng TỔNG (= Xây + Trát + Cán nền) nhận số nhập kho và tính chênh lệch; dòng con chỉ hiện dự trù + định mức theo KL để theo dõi (dự trù Trát / Cán nền gõ tay).'));
     // ghép tên vật tư trên Sheet ↔ vật tư dự trù (tự đoán, sửa được)
     if ((N.items || []).length) { const dt = $('details', 'sb-vtmap'), sm = $('summary', '', '🔗 Ghép tên vật tư trên Sheet với dự trù (' + N.items.filter(it => vtMapOf(S, it).m).length + '/' + N.items.length + ' dòng đã ghép)'); dt.append(sm);
       const t3 = $('table', 'sb-t sb-vtx'), h3 = $('tr'); ['Nhóm', 'Tên trên Sheet', 'ĐVT', 'Tổng nhập', '→ Tính vào vật tư dự trù', 'Hệ số', '= Quy đổi'].forEach((l, i) => h3.append($('th', i === 3 || i >= 5 ? 'r' : '', l))); const tH = $('thead'); tH.append(h3); t3.append(tH);
