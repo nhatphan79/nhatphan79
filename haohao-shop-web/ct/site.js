@@ -130,7 +130,7 @@
   const lbl = (L, v) => (L.find(x => x[0] === v) || ['', ''])[1];
   const PHASES0 = ['Chuẩn bị', 'Móng', 'Phần thân', 'Mái', 'Hoàn thiện', 'Nghiệm thu – Bàn giao'];
   const TABS = [['dash', '📊 Tổng quan'], ['plan', '📅 Tiến độ'], ['task', '✅ Công việc'], ['kh', '🗓️ Kế hoạch'], ['crew', '👷 Nhân lực'],
-    ['mat', '🧱 Vật tư'], ['cost', '💰 Chi phí'], ['issue', '⚠️ Vấn đề'], ['rep', '📑 Báo cáo'], ['file', '📁 Hồ sơ'], ['qa', '✅ QA/QC Shop'], ['info', 'ℹ️ Thông tin'], ['cp', '💼 Quản lý chi phí'], ['mb', '🏗️ Bàn giao MB']];   // V1.8.0: Quản lý chi phí (KHTC)   // V1.6.8: Shopdrawing gộp vào QA/QC (nhóm SHD)
+    ['mat', '🧱 Vật tư'], ['cost', '💰 Chi phí'], ['issue', '⚠️ Vấn đề'], ['rep', '📑 Báo cáo'], ['qa', '✅ QA/QC Shop'], ['info', 'ℹ️ Thông tin'], ['cp', '💼 Quản lý chi phí'], ['mb', '🏗️ Bàn giao MB']];   // V1.8.0: Quản lý chi phí (KHTC)   // V1.6.8: Shopdrawing gộp vào QA/QC (nhóm SHD)
 
   function newSite(name, code) {
     const s0 = today();
@@ -2240,6 +2240,7 @@
         const badge = { task: S.tasks.filter(taskLate).length, issue: S.issues.filter(x => x.st !== 'dong').length, mat: S.mats.filter(m => m.st !== 've' && m.need && m.need <= addD(today(), 3)).length, qa: S.subs.filter(subBad).length + (S.qas || []).filter(qaBad).length, mb: mbLate(S).length };   // V1.6.5: số đỏ trên tab Shopdrawing (chờ duyệt / quá hạn) và QA/QC (không đạt, NCR chưa khắc phục)
         if (GL() && !GTABS.includes(tab)) tab = 'plan';
         if (tab === 'sd') tab = 'qa';   // V1.6.8: tab Shopdrawing cũ
+        if (tab === 'file') tab = 'dash';   // V2.2.39: bỏ tab Hồ sơ (dữ liệu vẫn giữ)
         TABS.filter(([k]) => (!RO || k !== 'file') && (!GL() || GTABS.includes(k))).forEach(([k, l]) => { const b = $('button', 'sb-tab' + (k === tab ? ' on' : ''), l); b.type = 'button'; if (k === tab) b.setAttribute('aria-current', 'page'); if (badge[k]) b.append($('i', '', String(badge[k]))); b.addEventListener('click', () => { tab = k; render(true); window.scrollTo(0, 0); }); nav.append(b); });
         W.append(nav); const body = $('div', 'sb-body'); (VIEWS[tab] || dash)(body, S); W.append(body);
       }
