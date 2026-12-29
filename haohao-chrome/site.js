@@ -130,7 +130,7 @@
   const lbl = (L, v) => (L.find(x => x[0] === v) || ['', ''])[1];
   const PHASES0 = ['Chuẩn bị', 'Móng', 'Phần thân', 'Mái', 'Hoàn thiện', 'Nghiệm thu – Bàn giao'];
   const TABS = [['dash', '📊 Tổng quan'], ['plan', '📅 Tiến độ'], ['task', '✅ Công việc'], ['kh', '🗓️ Kế hoạch'], ['crew', '👷 Nhân lực'],
-    ['mat', '🧱 Vật tư'], ['cost', '💰 Chi phí'], ['issue', '⚠️ Vấn đề'], ['rep', '📑 Báo cáo'], ['qa', '✅ QA/QC Shop'], ['info', 'ℹ️ Thông tin'], ['cp', '💼 Quản lý chi phí'], ['mb', '🏗️ Bàn giao MB']];   // V1.8.0: Quản lý chi phí (KHTC)   // V1.6.8: Shopdrawing gộp vào QA/QC (nhóm SHD)
+    ['mat', '🧱 Vật tư'], ['cost', '💰 Chi phí'], ['rep', '📑 Báo cáo'], ['qa', '✅ QA/QC Shop'], ['info', 'ℹ️ Thông tin'], ['cp', '💼 Quản lý chi phí'], ['mb', '🏗️ Bàn giao MB']];   // V1.8.0: Quản lý chi phí (KHTC)   // V1.6.8: Shopdrawing gộp vào QA/QC (nhóm SHD)
 
   function newSite(name, code) {
     const s0 = today();
@@ -164,7 +164,7 @@
     if (!tt) return ['warn', d === p.s ? 'Bắt đầu hôm nay' : 'Tới ngày làm']; return ['run', 'Đang làm']; };   // V2.1.2: tới ngày bắt đầu mà chưa có % → nhắc (cam), không gọi là chậm
   const slowItems = S => S.plan.filter(p => ['late', 'warn'].includes(pState(p)[0])).sort((a, b) => lagDays(b) - lagDays(a));
   function alertBox(W, S, where) {   // 🚨 thanh cảnh báo đỏ: hạng mục chậm + việc quá hạn
-    const sl = slowItems(S).filter(p => pState(p)[0] === 'late'), od = S.tasks.filter(taskLate), oi = S.issues.filter(x => x.st !== 'dong' && x.due && x.due < today()), ml = mbLate(S), vo = vtOver(S);
+    const sl = slowItems(S).filter(p => pState(p)[0] === 'late'), od = S.tasks.filter(taskLate), oi = [], ml = mbLate(S), vo = vtOver(S);
     if (!sl.length && !od.length && !oi.length && !ml.length && !vo.length) return;
     const b = $('div', 'sb-alert'); b.setAttribute('role', 'alert');
     const t = $('div', 'sb-alertt'); t.append($('b', '', '🚨 Cảnh báo'), $('span', '', [sl.length ? sl.length + ' hạng mục chậm tiến độ' : '', od.length ? od.length + ' việc quá hạn' : '', oi.length ? oi.length + ' vấn đề quá hạn' : '', ml.length ? ml.length + ' mốc bàn giao MB trễ' : '', vo.length ? vo.length + ' vật tư vượt dự trù' : ''].filter(Boolean).join(' · ')));
@@ -2389,7 +2389,7 @@
         const badge = { task: S.tasks.filter(taskLate).length, issue: S.issues.filter(x => x.st !== 'dong').length, mat: vtOver(S).length, qa: S.subs.filter(subBad).length + (S.qas || []).filter(qaBad).length, mb: mbLate(S).length };   // V1.6.5: số đỏ trên tab Shopdrawing (chờ duyệt / quá hạn) và QA/QC (không đạt, NCR chưa khắc phục)
         if (GL() && !GTABS.includes(tab)) tab = 'plan';
         if (tab === 'sd') tab = 'qa';   // V1.6.8: tab Shopdrawing cũ
-        if (tab === 'file') tab = 'dash';   // V2.2.39: bỏ tab Hồ sơ (dữ liệu vẫn giữ)
+        if (tab === 'file' || tab === 'issue') tab = 'dash';   // V2.2.52: bỏ tab Vấn đề (dữ liệu vẫn giữ)   // V2.2.39: bỏ tab Hồ sơ (dữ liệu vẫn giữ)
         TABS.filter(([k]) => (!RO || k !== 'file') && (!GL() || GTABS.includes(k))).forEach(([k, l]) => { const b = $('button', 'sb-tab' + (k === tab ? ' on' : ''), l); b.type = 'button'; if (k === tab) b.setAttribute('aria-current', 'page'); if (badge[k]) b.append($('i', '', String(badge[k]))); b.addEventListener('click', () => { tab = k; render(true); window.scrollTo(0, 0); }); nav.append(b); });
         W.append(nav); const body = $('div', 'sb-body'); (VIEWS[tab] || dash)(body, S); W.append(body);
       }
