@@ -737,3 +737,4 @@ input.sb-scode.man { color: #7A5AF8; }
 .sb-vtk .sb-vti.on { color: var(--ink); background: #FFF4DC; }
 .sb-vtmap { margin: 8px 0 14px; } .sb-vtmap > summary { cursor: pointer; font-weight: 800; color: var(--ink); padding: 8px 2px; }
 .sb-vtx tr.sb-vtoff td { color: #9AA3AF; }
+.sb-vtk td small.sb-vtsrcl { display: block; font-size: 11px; font-weight: 600; color: #5B8A6B; white-space: nowrap; }

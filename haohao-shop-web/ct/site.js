@@ -1391,7 +1391,7 @@
   const vtGuess = (it, mats) => { const n = fold2(it.name), sc = fold2(it.sec), u = fold2(it.unit), find = re => (mats.find(m => re.test(fold2(m.name))) || {}).name || '', cay = /cay/.test(u);
     const dk = (n.match(/^d\s?(\d{1,2})\b/) || [])[1], kgc = d => Math.round(0.00617 * d * d * 11.7 * 100) / 100;
     if (/^xi mang/.test(n)) return { m: find(/^xi mang/), f: /tan/.test(u) ? 1000 : 1 };
-    if (/gach 6 lo/.test(n) && /de mi|90x135x100/.test(n)) return { m: find(/^gach 6 lo 9/), f: 0.5 };
+    if (/gach 6 lo/.test(n) && /de mi|90x135x100/.test(n)) return { m: '', f: 1 };   // V2.2.48: gạch đề mi không cộng vào gạch 6 lỗ lớn (số phải khớp Sheet)
     if (/gach 6 lo/.test(n) && /lon|90x135x200|95x135/.test(n)) return { m: find(/^gach 6 lo 9/), f: 1 };
     if (/gach 6 lo/.test(n) && /nho|75x105/.test(n)) return { m: find(/^gach 6 lo 7/), f: 1 };
     if (/gach (the|dac)/.test(n)) return { m: find(/^gach dac/), f: 1 };
@@ -1439,7 +1439,8 @@
     [['Vật tư', ''], ['ĐVT', ''], ['Dự trù cả CT', 'r'], ['Được phép dùng đến nay', 'r'], ['Đã về (nhập kho)', 'r sb-vta'], ['Tồn kiểm kê', 'r'], ['Đã dùng', 'r sb-vta'], ['Chênh lệch', 'r'], ['Còn được đặt', 'r']].forEach(([l, c]) => hr.append($('th', c, l))); th.append(hr); t.append(th);
     const tb = $('tbody'); S.vtton = Array.isArray(S.vtton) ? S.vtton : [];
     C.D.mats.forEach((m, j) => { const tr = $('tr'), dv = C.use[j] - C.now[j], p = C.now[j] > 0 ? Math.round(dv / C.now[j] * 100) : null, rem = C.tot[j] - C.inn[j];
-      const ve = $('td', 'r sb-vta', C.inn[j] ? vtFmt(C.inn[j]) : '–'); if (C.src[j].length) ve.title = C.src[j].map(it => it.name + ': ' + vtFmt(it.q) + ' ' + it.unit + (it.last ? ' (lần cuối ' + it.last + ')' : '')).join('\n');
+      const ve = $('td', 'r sb-vta', C.inn[j] ? vtFmt(C.inn[j]) : '–'); if (C.src[j].length) { ve.title = C.src[j].map(it => it.name + ': ' + vtFmt(it.q) + ' ' + it.unit + (it.last ? ' (lần cuối ' + it.last + ')' : '')).join('\n');
+        if (C.src[j].length > 1 || C.src[j].some(it => vtMapOf(S, it).f !== 1)) C.src[j].forEach(it => { const f = vtMapOf(S, it).f; ve.append($('small', 'sb-vtsrcl', (t0 => t0.length > 26 ? t0.slice(0, 24) + '…' : t0)(it.name.replace(/\s*\(.*?\)\s*/g, ' ').trim()) + ': ' + vtFmt(it.q) + ' ' + it.unit + (f !== 1 ? ' ×' + String(f).replace('.', ',') : ''))); }); }   // V2.2.48: ghi rõ từng dòng Sheet cộng vào
       const tc = $('td', 'r'), ti = $('input', 'sb-in sb-vti' + (C.ton[j] != null ? ' on' : '')); ti.inputMode = 'decimal'; ti.value = C.ton[j] != null ? vtFmt(C.ton[j]) : ''; ti.setAttribute('aria-label', m.name + ' tồn kiểm kê'); if (!RO) ti.placeholder = 'đếm tồn';
       if (RO) ti.readOnly = true; else ti.addEventListener('change', () => { const id = C.mk[j], v = ti.value.trim(); let x = S.vtton.find(z => z.id === id); if (!v) { if (x) S.vtton.splice(S.vtton.indexOf(x), 1); } else { if (!x) { x = { id }; S.vtton.push(x); } x.q = num(v); x.d = today(); } save(); dirty = true; setTimeout(() => render(), 0); });
       if (C.ton[j] != null) { const z = S.vtton.find(x => x.id === C.mk[j]); if (z && z.d) ti.title = 'Kiểm kê ' + fd(z.d); } tc.append(ti);
