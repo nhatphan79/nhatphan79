@@ -2132,12 +2132,14 @@
   // ---------- 🏗️ V2.2.38: BÀN GIAO MẶT BẰNG CÁC TẦNG ----------
   //   ① Nhận từ thầu thô (KH = bắt đầu Marking) · ② Giao thầu MEP (KH = kết thúc Công tác xây trát) · ③ Nhận lại từ MEP (KH = bắt đầu Chống thấm)
   //   KH tự lấy từ 📅 Tiến độ, sửa tay được (xoá trắng = lấy lại theo tiến độ). Lưu ở S.mbs = [{ id, f: tên tầng, a1..a3: ngày thực tế, k1..k3: KH sửa tay, note }]
-  const MBS = [['1', '① Nhận từ thầu thô', /marking/i, 's', 'min', 'bắt đầu Marking'], ['2', '② Giao thầu MEP', /công tác xây/i, 'e', 'max', 'kết thúc Công tác xây trát'], ['3', '③ Nhận lại từ MEP', /chống thấm/i, 's', 'min', 'bắt đầu Chống thấm']];
+  const MBS = [['1', '① Nhận từ thầu thô', /marking/i, 's', 'min', 'bắt đầu Marking'], ['2', '② Giao thầu MEP', /công tác xây/i, 'e', 'max', 'KH ① + 8 ngày'], ['3', '③ Nhận lại từ MEP', /chống thấm/i, 's', 'min', 'KH ② + 4 ngày']];
+  const MBADD = { 2: 8, 3: 4 };   // V2.2.42: ② = KH ① + 8 ngày · ③ = KH ② + 4 ngày (lấy theo KH đang dùng, kể cả KH sửa tay)
   const mbFloors = S => { const out = [], M = new Map();
     (S.plan || []).forEach(p => { const g = String(p.g || '').trim(); if (!g) return; MBS.forEach(([k, , re, f, m]) => { if (!re.test(p.t || '') || !p[f]) return; if (!M.has(g)) { M.set(g, {}); out.push(g); } const o = M.get(g), v = p[f]; if (!o[k] || (m === 'min' ? v < o[k] : v > o[k])) o[k] = v; }); });
     return out.map(f => ({ f, kh: M.get(f) })); };
   const mbRow = (S, f) => (S.mbs || []).find(r => r.f === f);
-  const mbKh = (x, r, k) => (r && r['k' + k]) || x.kh[k] || '';
+  const mbAuto = (x, r, k) => { if (k == 1) return x.kh[1] || ''; const p = mbKh(x, r, k - 1); return p ? addD(p, MBADD[k]) : ''; };
+  const mbKh = (x, r, k) => (r && r['k' + k]) || mbAuto(x, r, k);
   const mbLate = S => { const d = today(), out = []; mbFloors(S).forEach(x => { const r = mbRow(S, x.f); MBS.forEach(([k, lb]) => { const kh = mbKh(x, r, k); if (kh && kh < d && !(r && r['a' + k])) out.push({ f: x.f, lb, n: days(kh, d) }); }); }); return out.sort((a, b) => b.n - a.n); };
   function mbView(W, S) {
     const d = today(), F = mbFloors(S);
@@ -2157,17 +2159,17 @@
     F.forEach((x, i) => { const r = mbRow(S, x.f), tr = $('tr'); tr.append($('td', 'n', String(i + 1)), $('td', 'sb-mbf', x.f));
       MBS.forEach(([kk, , , , , src]) => { const kh = mbKh(x, r, kk), a = (r && r['a' + kk]) || '', [tone, txt] = st(kh, a);
         const ki = $('input', 'sb-in sb-mbd' + (r && r['k' + kk] ? ' man' : '')); ki.type = 'date'; ki.value = kh; ki.setAttribute('aria-label', x.f + ' – KH');
-        ki.title = x.kh[kk] ? 'KH theo tiến độ (' + src + '): ' + fd(x.kh[kk]) + (r && r['k' + kk] ? ' · đang sửa tay – xoá trắng để lấy lại' : ' · sửa tay được') : 'Tiến độ chưa có ' + src + ' – nhập tay';
+        const au = mbAuto(x, r, kk); ki.title = au ? 'KH tự tính (' + (kk == 1 ? 'bắt đầu Marking' : src) + '): ' + fd(au) + (r && r['k' + kk] ? ' · đang sửa tay – xoá trắng để lấy lại' : ' · sửa tay được') : 'Chưa có KH – nhập tay';
         const ai = $('input', 'sb-in sb-mbd sb-mba' + (a ? ' on' : '')); ai.type = 'date'; ai.value = a; ai.setAttribute('aria-label', x.f + ' – ngày thực tế');
         if (RO) ki.readOnly = ai.readOnly = true; else {
-          ki.addEventListener('change', () => { const R = get(x), v = ki.value; if (!v || v === x.kh[kk]) delete R['k' + kk]; else R['k' + kk] = v; save(); setTimeout(() => render(true), 0); });
+          ki.addEventListener('change', () => { const R = get(x), v = ki.value; if (!v || v === mbAuto(x, R, kk)) delete R['k' + kk]; else R['k' + kk] = v; save(); setTimeout(() => render(true), 0); });
           ai.addEventListener('change', () => { const R = get(x); if (ai.value) R['a' + kk] = ai.value; else delete R['a' + kk]; save(); setTimeout(() => render(true), 0); }); }
         const c1 = $('td', 'sb-mbg'), c2 = $('td', 'sb-mba'); c1.append(ki); c2.append(ai); tr.append(c1, c2, $('td', 'sb-mbs ' + tone, txt)); });
       const ni = $('input', 'sb-in'); ni.type = 'text'; ni.value = (r && r.note) || ''; ni.setAttribute('aria-label', x.f + ' – ghi chú'); if (!RO) ni.placeholder = 'số biên bản, lý do chậm…';
       if (RO) ni.readOnly = true; else ni.addEventListener('change', () => { const R = get(x); R.note = ni.value.trim(); save(); });
       const cN = $('td'); cN.append(ni); tr.append(cN); tb.append(tr); });
     t.append(tb); box.append(t); W.append(box);
-    W.append($('div', 'sb-note', 'Ngày KH: ① = bắt đầu Marking · ② = kết thúc Công tác xây trát · ③ = bắt đầu Chống thấm của từng tầng trong 📅 Tiến độ. Ô KH viền cam = đã sửa tay. Mốc quá KH mà chưa có ngày thực tế hiện ở 🚨 Cảnh báo (Tổng quan).'));
+    W.append($('div', 'sb-note', 'Ngày KH: ① = bắt đầu Marking của từng tầng trong 📅 Tiến độ · ② = KH ① + 8 ngày · ③ = KH ② + 4 ngày. Ô KH viền cam = đã sửa tay. Mốc quá KH mà chưa có ngày thực tế hiện ở 🚨 Cảnh báo (Tổng quan).'));
   }
 
   // ---------- vẽ ----------
