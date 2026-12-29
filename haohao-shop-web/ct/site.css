@@ -716,3 +716,8 @@ input.sb-scode.man { color: #7A5AF8; }
 .sb-vtt td small.sb-vta { color: var(--ok); font-weight: 800; } .sb-vtt td small.sb-vta.bad { color: var(--bad); }
 .sb-vtt tr.sb-vtsum td { background: #FFF4DC; font-weight: 800; }
 .sb-vtw { cursor: help; margin-right: 4px; }
+/* V2.2.45: ô thực tế theo tầng */
+.sb-vtt td .sb-vtd { display: block; color: var(--ink); }
+.sb-vtt .sb-vti { width: 100%; box-sizing: border-box; min-width: 0; text-align: right; font-size: 12px; padding: 3px 4px; margin-top: 2px; background: #EEF8F1; border-color: transparent; color: var(--ok); font-weight: 700; }
+.sb-vtt .sb-vti::placeholder { color: #B8C9BE; font-weight: 400; }
+.sb-vtt .sb-vti.bad { color: var(--bad); background: #FDECE7; }
