@@ -1371,7 +1371,7 @@
     } catch (e) { dialog('⚠ Chưa nạp được file', b => b.append($('p', 'sb-p', String(e && e.message || e))), () => {}, 'Đóng'); }
   }
   const vtFmt = v => { v = +v || 0; return Math.abs(v) >= 100 ? Math.round(v).toLocaleString('vi-VN') : (Math.round(v * 10) / 10).toLocaleString('vi-VN'); };
-  const vtPctXay = S => { const M = new Map(); (S.plan || []).forEach(p => { if (/công tác xây/i.test(p.t || '') && p.g) M.set(vtK(p.g), Math.min(100, num(p.pct))); }); return f => { const k = vtK(f); if (M.has(k)) return M.get(k); const wd = (a, b) => (' ' + a + ' ').includes(' ' + b + ' '); for (const [pk, v] of M) if (k.length > 2 && pk.length > 2 && (wd(pk, k) || wd(k, pk))) return v; return null; }; };
+  const vtPctXay = (S, re) => { const M = new Map(); (S.plan || []).forEach(p => { if ((re || /công tác xây/i).test(p.t || '') && p.g) M.set(vtK(p.g), Math.min(100, num(p.pct))); }); return f => { const k = vtK(f); if (M.has(k)) return M.get(k); const wd = (a, b) => (' ' + a + ' ').includes(' ' + b + ' '); for (const [pk, v] of M) if (k.length > 2 && pk.length > 2 && (wd(pk, k) || wd(k, pk))) return v; return null; }; };
   // V2.2.47: THỰC TẾ = SỐ NHẬP KHO lấy từ Google Sheet "VẬT TƯ NHẬP KHO CT" (link chia sẻ công khai → tải CSV)
   //   S.vtnk = { url, at, items: [{ k, name, unit, sec, q, last }] } · S.vtmap = { [k]: { m: tên vật tư dự trù | '', f: hệ số } } (sửa tay được)
   //   S.vtton = [{ id: tên vật tư dự trù (fold), q }] tồn kiểm kê (gõ tay, tuỳ) → Đã dùng = Đã về − Tồn
@@ -1390,12 +1390,15 @@
   }
   const vtGuess = (it, mats) => { const n = fold2(it.name), sc = fold2(it.sec), u = fold2(it.unit), find = re => (mats.find(m => re.test(fold2(m.name))) || {}).name || '', cay = /cay/.test(u);
     const dk = (n.match(/^d\s?(\d{1,2})\b/) || [])[1], kgc = d => Math.round(0.00617 * d * d * 11.7 * 100) / 100;
-    if (/^xi mang/.test(n)) return { m: find(/^xi mang/), f: /tan/.test(u) ? 1000 : 1 };
+    const fT = re => (mats.find(m => re.test(fold2(m.name)) && /tong/.test(fold2(m.name))) || {}).name || find(re);   // V2.2.51: có cột TỔNG thì nhập kho vào TỔNG
+    if (/^xi mang/.test(n)) return { m: fT(/^xi mang/), f: /tan/.test(u) ? 1000 : 1 };
+    if (/nep/.test(n)) return { m: find(/^nep/), f: 1 };
     if (/gach 6 lo/.test(n) && /de mi|90x135x100/.test(n)) return { m: '', f: 1 };   // V2.2.48: gạch đề mi không cộng vào gạch 6 lỗ lớn (số phải khớp Sheet)
     if (/gach 6 lo/.test(n) && /lon|90x135x200|95x135/.test(n)) return { m: find(/^gach 6 lo 9/), f: 1 };
     if (/gach 6 lo/.test(n) && /nho|75x105/.test(n)) return { m: find(/^gach 6 lo 7/), f: 1 };
+    if (/gach the/.test(n) && /nho|50x80|175/.test(n) && find(/^gach the nho/)) return { m: find(/^gach the nho/), f: 1 };
     if (/gach (the|dac)/.test(n)) return { m: find(/^gach dac/), f: 1 };
-    if (/^cat/.test(n)) return { m: find(/^cat xay/), f: 1 };
+    if (/^cat/.test(n)) return { m: fT(/^cat xay/), f: 1 };
     if (/^da 1x2/.test(n)) return { m: find(/^da 1x2/), f: 1 };
     if (/thep buoc/.test(n)) return { m: find(/^thep buoc/), f: 1 };
     if (dk && /thep/.test(sc)) return { m: find(+dk <= 10 ? /^thep ≤10|^thep <=10/ : /^thep >10 \(/), f: cay ? kgc(+dk) : 1 };
@@ -1416,14 +1419,12 @@
     const mk = D.mats.map(m => fold2(m.name)), inn = D.mats.map(() => 0), src = D.mats.map(() => []);
     ((S.vtnk || {}).items || []).forEach(it => { const M = vtMapOf(S, it), j = mk.indexOf(fold2(M.m)); if (j < 0 || !it.q) return; inn[j] += it.q * M.f; src[j].push(it); });
     const T = new Map((S.vtton || []).map(x => [x.id, x])), ton = mk.map(k => T.has(k) ? num(T.get(k).q) : null), use = inn.map((v, j) => v - (ton[j] || 0));
-    const pc = vtPctXay(S), pf = D.rows.map(r => pc(r.f));
-    const tot = D.mats.map((_, j) => D.rows.reduce((a, r) => a + (+r.v[j] || 0), 0)), now = D.mats.map((_, j) => D.rows.reduce((a, r, i) => a + (+r.v[j] || 0) * (pf[i] || 0) / 100, 0));
-    // V2.2.50: Xi măng + Cát xây trát = dòng TỔNG (nhận nhập kho) gồm dòng con Xây (dự trù tầng R00) · Trát · Cán nền (dự trù gõ tay, S.vtsub)
-    //   định mức theo KL: Trát × % trung bình Công tác xây trát, Cán nền × % trung bình Cán nền (📅 Tiến độ)
-    const avg = re => { const L = (S.plan || []).filter(p => re.test(p.t || '')); return L.length ? L.reduce((a, p) => a + Math.min(100, num(p.pct)), 0) / L.length : 0; }, pT = avg(/công tác xây|trát/i), pN = avg(/cán nền/i);
-    const SB = new Map((S.vtsub || []).map(x => [x.id, num(x.q)])), sub = mk.map((k, j) => /^(xi mang|cat xay)/.test(k) ? [['xay', '↳ Xây (dự trù tầng)', tot[j], now[j]], ['trat', '↳ Trát', SB.get(k + '|trat') || 0, (SB.get(k + '|trat') || 0) * pT / 100], ['can', '↳ Cán nền', SB.get(k + '|can') || 0, (SB.get(k + '|can') || 0) * pN / 100]] : null);
-    sub.forEach((L, j) => { if (!L) return; tot[j] = L.reduce((a, x) => a + x[2], 0); now[j] = L.reduce((a, x) => a + x[3], 0); });
-    return { D, mk, inn, ton, use, tot, now, pf, src, sub, pT, pN };
+    const pc = vtPctXay(S), pf = D.rows.map(r => pc(r.f)), pcn = vtPctXay(S, /cán nền/i), pfn = D.rows.map(r => pcn(r.f));
+    const tot = D.mats.map((_, j) => D.rows.reduce((a, r) => a + (+r.v[j] || 0), 0)), now = D.mats.map((m, j) => { const P = /cán nền/i.test(m.name) ? pfn : pf; return D.rows.reduce((a, r, i) => a + (+r.v[j] || 0) * (P[i] || 0) / 100, 0); });
+    // V2.2.51: cột "… TỔNG" trong file dự trù = dòng TỔNG (nhận nhập kho); các cột chi tiết ngay trước nó (cùng ĐVT, cùng tên đầu: Xi măng – xây / trát / cán nền…) = dòng con chỉ xem
+    const kids = D.mats.map(() => null), par = D.mats.map(() => -1), w1 = k => k.split(/[\s,–-]+/)[0];
+    D.mats.forEach((m, j) => { if (!/tổng/i.test(m.name)) return; const L = []; for (let i = j - 1; i >= 0 && par[i] < 0 && !kids[i] && !/tổng/i.test(D.mats[i].name) && D.mats[i].unit === m.unit && w1(mk[i]) === w1(mk[j]); i--) L.unshift(i); if (L.length) { kids[j] = L; L.forEach(i => par[i] = j); now[j] = L.reduce((a, i) => a + now[i], 0); } });
+    return { D, mk, inn, ton, use, tot, now, pf, src, kids, par };
   }
   const vtOver = S => { const C = vtCalc(S); if (!C) return []; return C.D.mats.map((m, j) => ({ m, j, p: C.now[j] > 0 ? Math.round((C.use[j] / C.now[j] - 1) * 100) : 0 })).filter(x => C.use[x.j] && C.now[x.j] > 0 && x.p > 5); };
   function vtView(W, S) {
@@ -1443,7 +1444,7 @@
     const bx = $('div', 'sb-tw'), t = $('table', 'sb-t sb-vtk'), th = $('thead'), hr = $('tr');
     [['Vật tư', ''], ['ĐVT', ''], ['Dự trù cả CT', 'r'], ['Định mức theo KL đã xây', 'r'], ['Đã về (nhập kho)', 'r sb-vta'], ['Tồn kiểm kê', 'r'], ['Đã dùng', 'r sb-vta'], ['Chênh lệch', 'r'], ['Còn được đặt', 'r']].forEach(([l, c]) => hr.append($('th', c, l))); th.append(hr); t.append(th);
     const tb = $('tbody'); S.vtton = Array.isArray(S.vtton) ? S.vtton : [];
-    C.D.mats.forEach((m, j) => { const tr = $('tr'), dv = C.use[j] - C.now[j], p = C.now[j] > 0 ? Math.round(dv / C.now[j] * 100) : null, rem = C.tot[j] - C.inn[j];
+    C.D.mats.forEach((m, j) => { if (C.par[j] >= 0) return; const tr = $('tr'), dv = C.use[j] - C.now[j], p = C.now[j] > 0 ? Math.round(dv / C.now[j] * 100) : null, rem = C.tot[j] - C.inn[j];
       const ve = $('td', 'r sb-vta', C.inn[j] ? vtFmt(C.inn[j]) : '–'); if (C.src[j].length) { ve.title = C.src[j].map(it => it.name + ': ' + vtFmt(it.q) + ' ' + it.unit + (it.last ? ' (lần cuối ' + it.last + ')' : '')).join('\n');
         if (C.src[j].length > 1 || C.src[j].some(it => vtMapOf(S, it).f !== 1)) C.src[j].forEach(it => { const f = vtMapOf(S, it).f; ve.append($('small', 'sb-vtsrcl', (t0 => t0.length > 26 ? t0.slice(0, 24) + '…' : t0)(it.name.replace(/\s*\(.*?\)\s*/g, ' ').trim()) + ': ' + vtFmt(it.q) + ' ' + it.unit + (f !== 1 ? ' ×' + String(f).replace('.', ',') : ''))); }); }   // V2.2.48: ghi rõ từng dòng Sheet cộng vào
       const tc = $('td', 'r'), ti = $('input', 'sb-in sb-vti' + (C.ton[j] != null ? ' on' : '')); ti.inputMode = 'decimal'; ti.value = C.ton[j] != null ? vtFmt(C.ton[j]) : ''; ti.setAttribute('aria-label', m.name + ' tồn kiểm kê'); if (!RO) ti.placeholder = 'đếm tồn';
@@ -1452,14 +1453,11 @@
       tr.append($('td', 'sb-vtn', m.name), $('td', '', m.unit), $('td', 'r', vtFmt(C.tot[j])), $('td', 'r b', vtFmt(C.now[j])), ve, tc, $('td', 'r sb-vta', C.use[j] ? vtFmt(C.use[j]) : '–'),
         $('td', 'r ' + (!C.use[j] ? '' : p != null && p > 5 ? 'bad' : p != null && p < -5 ? 'warn' : 'ok'), !C.use[j] ? '–' : (dv > 0 ? '+' : dv < 0 ? '−' : '') + vtFmt(Math.abs(dv)) + (p != null ? ' (' + (p > 0 ? '+' : '') + p + '%)' : '')),
         $('td', 'r ' + (rem < 0 ? 'bad' : ''), (rem < 0 ? '−' : '') + vtFmt(Math.abs(rem)))); tb.append(tr);
-      if (C.sub[j]) { tr.classList.add('sb-vttot'); tr.firstChild.textContent = m.name + ' – TỔNG';
-        C.sub[j].forEach(([k, lb, dt, nw]) => { const r2 = $('tr', 'sb-vtsub'), c3 = $('td', 'r');
-          if (k === 'xay') c3.append(vtFmt(dt)); else { const el = $('input', 'sb-in sb-vti' + (dt ? ' on' : '')); el.inputMode = 'decimal'; el.value = dt ? vtFmt(dt) : ''; el.setAttribute('aria-label', m.name + ' ' + lb + ' dự trù'); if (!RO) el.placeholder = 'nhập dự trù';
-            if (RO) el.readOnly = true; else el.addEventListener('change', () => { S.vtsub = Array.isArray(S.vtsub) ? S.vtsub : []; const id = C.mk[j] + '|' + k; let x = S.vtsub.find(z => z.id === id); if (!x) { x = { id }; S.vtsub.push(x); } x.q = num(el.value); save(); dirty = true; setTimeout(() => render(), 0); }); c3.append(el); }
-          const nm = $('td', 'sb-vtn', lb); if (k !== 'xay') nm.append($('small', '', k === 'trat' ? 'theo % xây trát TB ' + Math.round(C.pT) + '%' : 'theo % cán nền TB ' + Math.round(C.pN) + '%'));
-          r2.append(nm, $('td', '', m.unit), c3, $('td', 'r', dt ? vtFmt(nw) : '–'), $('td', 'sb-vta'), $('td'), $('td', 'sb-vta'), $('td'), $('td')); tb.append(r2); }); } });
+      if (C.kids[j]) { tr.classList.add('sb-vttot');
+        C.kids[j].forEach(i => { const k = C.D.mats[i], r2 = $('tr', 'sb-vtsub'), nm = $('td', 'sb-vtn', '↳ ' + k.name); nm.append($('small', '', /cán nền/i.test(k.name) ? 'định mức theo % Cán nền' : 'định mức theo % Công tác xây trát'));
+          r2.append(nm, $('td', '', k.unit), $('td', 'r', vtFmt(C.tot[i])), $('td', 'r', vtFmt(C.now[i])), $('td', 'sb-vta'), $('td'), $('td', 'sb-vta'), $('td'), $('td')); tb.append(r2); }); } });
     t.append(tb); bx.append(t); W.append(bx);
-    W.append($('div', 'sb-note', 'Định mức theo KL đã xây = dự trù từng tầng × % Công tác xây thực tế (📅 Tiến độ) – xây tới đâu được dùng vật tư tới đó. Đã về = cộng cột "Tổng nhập kho" trên Google Sheet (đã quy đổi đơn vị – rê chuột xem chi tiết). Đã dùng = Đã về − Tồn kiểm kê (chưa đếm tồn thì coi như dùng hết). Chênh lệch > 5% → đỏ + 🚨 Cảnh báo; hụt > 5% → cam. Còn được đặt = Dự trù cả CT − Đã về. Xi măng, Cát xây trát: dòng TỔNG (= Xây + Trát + Cán nền) nhận số nhập kho và tính chênh lệch; dòng con chỉ hiện dự trù + định mức theo KL để theo dõi (dự trù Trát / Cán nền gõ tay).'));
+    W.append($('div', 'sb-note', 'Định mức theo KL đã xây = dự trù từng tầng × % Công tác xây thực tế (📅 Tiến độ) – xây tới đâu được dùng vật tư tới đó. Đã về = cộng cột "Tổng nhập kho" trên Google Sheet (đã quy đổi đơn vị – rê chuột xem chi tiết). Đã dùng = Đã về − Tồn kiểm kê (chưa đếm tồn thì coi như dùng hết). Chênh lệch > 5% → đỏ + 🚨 Cảnh báo; hụt > 5% → cam. Còn được đặt = Dự trù cả CT − Đã về. Dòng TỔNG (xi măng, cát…) nhận số nhập kho và tính chênh lệch; dòng con (xây, trát, cán nền) lấy từ file dự trù, chỉ hiện dự trù + định mức theo KL để theo dõi.'));
     // ghép tên vật tư trên Sheet ↔ vật tư dự trù (tự đoán, sửa được)
     if ((N.items || []).length) { const dt = $('details', 'sb-vtmap'), sm = $('summary', '', '🔗 Ghép tên vật tư trên Sheet với dự trù (' + N.items.filter(it => vtMapOf(S, it).m).length + '/' + N.items.length + ' dòng đã ghép)'); dt.append(sm);
       const t3 = $('table', 'sb-t sb-vtx'), h3 = $('tr'); ['Nhóm', 'Tên trên Sheet', 'ĐVT', 'Tổng nhập', '→ Tính vào vật tư dự trù', 'Hệ số', '= Quy đổi'].forEach((l, i) => h3.append($('th', i === 3 || i >= 5 ? 'r' : '', l))); const tH = $('thead'); tH.append(h3); t3.append(tH);
