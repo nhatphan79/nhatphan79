@@ -28,7 +28,7 @@
   // ---------- lưu ----------
   const RO = !!window.SB_RO, WEB = !!window.SB_WEB;
   const GUEST = window.SB_GUEST || null;   // 👥 V1.6.0: người được chia sẻ (Gmail khác) – chỉ thấy Kế hoạch + Báo cáo của 1 công trình, nhập được
-  const GTABS = ['plan', 'crew', 'mat', 'rep', 'qa', 'info'];   // V1.7.5: người được chia sẻ thấy Tiến độ · Nhân lực · Vật tư · Báo cáo · QA/QC Shop (không Kế hoạch)   // WEB = trang điện thoại đã đăng nhập Google (sửa được)
+  const GTABS = ['plan', 'crew', 'mat', 'rep', 'qa', 'info', 'mb'];   // V1.7.5: người được chia sẻ thấy Tiến độ · Nhân lực · Vật tư · Báo cáo · QA/QC Shop (không Kế hoạch)   // WEB = trang điện thoại đã đăng nhập Google (sửa được)
   const GL = () => !!GUEST && !(data && data.sites && data.sites[0] && data.sites[0].gRole === 'f');   // V2.0.2: người được chia sẻ quyền Thành viên (Toàn quyền 'f' = như chủ)
   const SB_API = window.SB_API || 'https://haohao-gia.nhatphan79.workers.dev';
   const photoSrc = s => /^p_[a-f0-9]{32}$/.test(s) ? SB_API + '/sbp/' + s : s;
@@ -130,7 +130,7 @@
   const lbl = (L, v) => (L.find(x => x[0] === v) || ['', ''])[1];
   const PHASES0 = ['Chuẩn bị', 'Móng', 'Phần thân', 'Mái', 'Hoàn thiện', 'Nghiệm thu – Bàn giao'];
   const TABS = [['dash', '📊 Tổng quan'], ['plan', '📅 Tiến độ'], ['task', '✅ Công việc'], ['kh', '🗓️ Kế hoạch'], ['crew', '👷 Nhân lực'],
-    ['mat', '🧱 Vật tư'], ['cost', '💰 Chi phí'], ['issue', '⚠️ Vấn đề'], ['rep', '📑 Báo cáo'], ['file', '📁 Hồ sơ'], ['qa', '✅ QA/QC Shop'], ['info', 'ℹ️ Thông tin'], ['cp', '💼 Quản lý chi phí']];   // V1.8.0: Quản lý chi phí (KHTC)   // V1.6.8: Shopdrawing gộp vào QA/QC (nhóm SHD)
+    ['mat', '🧱 Vật tư'], ['cost', '💰 Chi phí'], ['issue', '⚠️ Vấn đề'], ['rep', '📑 Báo cáo'], ['file', '📁 Hồ sơ'], ['qa', '✅ QA/QC Shop'], ['info', 'ℹ️ Thông tin'], ['cp', '💼 Quản lý chi phí'], ['mb', '🏗️ Bàn giao MB']];   // V1.8.0: Quản lý chi phí (KHTC)   // V1.6.8: Shopdrawing gộp vào QA/QC (nhóm SHD)
 
   function newSite(name, code) {
     const s0 = today();
@@ -139,7 +139,7 @@
       plan: PHASES0.map((g, i) => ({ id: uid(), g, t: g, s: addD(s0, i * 30), e: addD(s0, i * 30 + 29), pct: 0, mile: i === 1 || i === 5 })),
       tasks: [], logs: [], teams: [], mats: [], stock: [], budget: [], costs: [], incomes: [], issues: [], docs: [] };
   }
-  const fix = s => { ['plan', 'tasks', 'logs', 'teams', 'staff', 'mats', 'stock', 'budget', 'costs', 'incomes', 'issues', 'docs', 'shops', 'qas', 'subs', 'dmvt'].forEach(k => { if (!Array.isArray(s[k])) s[k] = []; }); subMig(s); hdDef(s); return s; };
+  const fix = s => { ['plan', 'tasks', 'logs', 'teams', 'staff', 'mats', 'stock', 'budget', 'costs', 'incomes', 'issues', 'docs', 'shops', 'qas', 'subs', 'dmvt', 'mbs'].forEach(k => { if (!Array.isArray(s[k])) s[k] = []; }); subMig(s); hdDef(s); return s; };
   // V1.9.3: công trình Polaris – địa chỉ + chủ đầu tư mặc định theo HĐ 0711/2026/HĐXD/TTĐN-ACON (ô đang trống thì tự điền, anh sửa ở ✏️)
   const HD_POL = { addr: 'Thửa đất số 14, tờ bản đồ số 56, lô B3 thuộc khu phức hợp đô thị thương mại dịch vụ Royal Era 1, Phường Ngũ Hành Sơn, Thành phố Đà Nẵng', owner: 'Công ty TNHH Tân Thủy Đà Nẵng' };
   function hdDef(s) { if (!/polaris/i.test((s.code || '') + ' ' + (s.name || ''))) return; let ch = 0; if (!s.addr) { s.addr = HD_POL.addr; ch = 1; } if (!s.owner) { s.owner = HD_POL.owner; ch = 1; } if (ch && !RO) setTimeout(() => saveSoon(), 0); }
@@ -164,17 +164,18 @@
     if (!tt) return ['warn', d === p.s ? 'Bắt đầu hôm nay' : 'Tới ngày làm']; return ['run', 'Đang làm']; };   // V2.1.2: tới ngày bắt đầu mà chưa có % → nhắc (cam), không gọi là chậm
   const slowItems = S => S.plan.filter(p => ['late', 'warn'].includes(pState(p)[0])).sort((a, b) => lagDays(b) - lagDays(a));
   function alertBox(W, S, where) {   // 🚨 thanh cảnh báo đỏ: hạng mục chậm + việc quá hạn
-    const sl = slowItems(S).filter(p => pState(p)[0] === 'late'), od = S.tasks.filter(taskLate), oi = S.issues.filter(x => x.st !== 'dong' && x.due && x.due < today());
-    if (!sl.length && !od.length && !oi.length) return;
+    const sl = slowItems(S).filter(p => pState(p)[0] === 'late'), od = S.tasks.filter(taskLate), oi = S.issues.filter(x => x.st !== 'dong' && x.due && x.due < today()), ml = mbLate(S);
+    if (!sl.length && !od.length && !oi.length && !ml.length) return;
     const b = $('div', 'sb-alert'); b.setAttribute('role', 'alert');
-    const t = $('div', 'sb-alertt'); t.append($('b', '', '🚨 Cảnh báo'), $('span', '', [sl.length ? sl.length + ' hạng mục chậm tiến độ' : '', od.length ? od.length + ' việc quá hạn' : '', oi.length ? oi.length + ' vấn đề quá hạn' : ''].filter(Boolean).join(' · ')));
+    const t = $('div', 'sb-alertt'); t.append($('b', '', '🚨 Cảnh báo'), $('span', '', [sl.length ? sl.length + ' hạng mục chậm tiến độ' : '', od.length ? od.length + ' việc quá hạn' : '', oi.length ? oi.length + ' vấn đề quá hạn' : '', ml.length ? ml.length + ' mốc bàn giao MB trễ' : ''].filter(Boolean).join(' · ')));
     b.append(t);
     const u = $('ul', 'sb-alertl');
     sl.slice(0, 4).forEach(p => { const li = $('li'); li.append($('span', '', '📅 ' + plab(p)), $('b', '', pState(p)[1] + ' · ' + num(p.pct) + '% / KH ' + planPct(p, today()) + '%')); u.append(li); });
     od.slice(0, 5).forEach(x => { const li = $('li'); li.append(catTag(x.cat), $('span', '', (x.pri === 'cao' ? '🔴 ' : '') + x.t + (x.who ? ' – ' + x.who : '')), $('b', '', 'trễ ' + days(x.due, today()) + ' ngày')); u.append(li); });
     oi.slice(0, 3).forEach(x => { const li = $('li'); li.append($('span', '', '⚠️ ' + (x.t || '').split('\n')[0] + ' – ' + (x.who || 'chưa giao')), $('b', '', 'trễ ' + days(x.due, today()) + ' ngày')); u.append(li); });
+    ml.slice(0, 3).forEach(x => { const li = $('li'); li.append($('span', '', '🏗️ ' + x.f + ' – ' + x.lb.slice(2)), $('b', '', 'trễ ' + x.n + ' ngày')); u.append(li); });   // V2.2.38
     b.append(u);
-    if (where === 'dash') { const r = $('div', 'sb-row'); [['plan', '📅 Xem tiến độ'], ['task', '✅ Xem việc quá hạn']].forEach(([k, l]) => { const x = $('button', 'sb-btn sm', l); x.type = 'button'; x.addEventListener('click', () => { tab = k; if (k === 'task') flt.task = 'late'; render(true); window.scrollTo(0, 0); }); r.append(x); }); b.append(r); }
+    if (where === 'dash') { const r = $('div', 'sb-row'); [['plan', '📅 Xem tiến độ'], ['task', '✅ Xem việc quá hạn'], ...(ml.length ? [['mb', '🏗️ Xem bàn giao MB']] : [])].forEach(([k, l]) => { const x = $('button', 'sb-btn sm', l); x.type = 'button'; x.addEventListener('click', () => { tab = k; if (k === 'task') flt.task = 'late'; render(true); window.scrollTo(0, 0); }); r.append(x); }); b.append(r); }
     W.append(b);
   }
   const taskLate = t => t.st !== 'done' && t.due && t.due < today();
@@ -2128,8 +2129,48 @@
     HD.put(W, doc);
   }
 
+  // ---------- 🏗️ V2.2.38: BÀN GIAO MẶT BẰNG CÁC TẦNG ----------
+  //   ① Nhận từ thầu thô (KH = bắt đầu Marking) · ② Giao thầu MEP (KH = kết thúc Công tác xây trát) · ③ Nhận lại từ MEP (KH = bắt đầu Chống thấm)
+  //   KH tự lấy từ 📅 Tiến độ, sửa tay được (xoá trắng = lấy lại theo tiến độ). Lưu ở S.mbs = [{ id, f: tên tầng, a1..a3: ngày thực tế, k1..k3: KH sửa tay, note }]
+  const MBS = [['1', '① Nhận từ thầu thô', /marking/i, 's', 'min', 'bắt đầu Marking'], ['2', '② Giao thầu MEP', /công tác xây/i, 'e', 'max', 'kết thúc Công tác xây trát'], ['3', '③ Nhận lại từ MEP', /chống thấm/i, 's', 'min', 'bắt đầu Chống thấm']];
+  const mbFloors = S => { const out = [], M = new Map();
+    (S.plan || []).forEach(p => { const g = String(p.g || '').trim(); if (!g) return; MBS.forEach(([k, , re, f, m]) => { if (!re.test(p.t || '') || !p[f]) return; if (!M.has(g)) { M.set(g, {}); out.push(g); } const o = M.get(g), v = p[f]; if (!o[k] || (m === 'min' ? v < o[k] : v > o[k])) o[k] = v; }); });
+    return out.map(f => ({ f, kh: M.get(f) })); };
+  const mbRow = (S, f) => (S.mbs || []).find(r => r.f === f);
+  const mbKh = (x, r, k) => (r && r['k' + k]) || x.kh[k] || '';
+  const mbLate = S => { const d = today(), out = []; mbFloors(S).forEach(x => { const r = mbRow(S, x.f); MBS.forEach(([k, lb]) => { const kh = mbKh(x, r, k); if (kh && kh < d && !(r && r['a' + k])) out.push({ f: x.f, lb, n: days(kh, d) }); }); }); return out.sort((a, b) => b.n - a.n); };
+  function mbView(W, S) {
+    const d = today(), F = mbFloors(S);
+    sec(W, '🏗️ Bàn giao mặt bằng các tầng', 'Nhận từ thầu thô → giao thầu MEP → nhận lại từ MEP · KH lấy theo Tiến độ, so với ngày thực tế');
+    if (!F.length) { W.append($('div', 'sb-note', 'Chưa có tầng nào trong 📅 Tiến độ. Nạp file tiến độ (có các mục Marking / Công tác xây trát / Chống thấm theo từng tầng) – danh sách tầng và ngày KH tự hiện ở đây.')); return; }
+    const st = (kh, a) => { if (!kh) return ['', a ? '' : '–']; if (a) { const n = days(kh, a); return n > 0 ? ['bad', 'Chậm ' + n + ' ngày'] : n < 0 ? ['good', 'Sớm ' + (-n) + ' ngày'] : ['good', 'Đúng hạn']; }
+      const n = days(kh, d); return n > 0 ? ['bad', 'Trễ ' + n + ' ngày'] : n >= -3 ? ['warn', n ? 'Còn ' + (-n) + ' ngày' : 'Hôm nay'] : ['', 'Chưa tới']; };
+    const k = $('div', 'sb-kpis'); MBS.forEach(([kk, lb]) => { let done = 0, late = 0, slow = 0; F.forEach(x => { const r = mbRow(S, x.f), kh = mbKh(x, r, kk), a = r && r['a' + kk]; if (a) { done++; if (kh && a > kh) slow++; } else if (kh && kh < d) late++; });
+      k.append(kpi(lb, done + '/' + F.length + ' tầng', late ? late + ' tầng trễ chưa làm' : slow ? slow + ' tầng làm chậm' : 'không trễ', late ? 'bad' : slow ? 'warn' : 'good')); }); W.append(k);
+    const get = x => { let r = mbRow(S, x.f); if (!r) { r = { id: uid(), f: x.f }; S.mbs.push(r); } return r; };
+    const box = $('div', 'sb-tw'), t = $('table', 'sb-t sb-mb'), th = $('thead'), h1 = $('tr'), h2 = $('tr');
+    const c0 = $('th', 'n', '#'), c1 = $('th', '', 'Tầng'); c0.rowSpan = c1.rowSpan = 2; h1.append(c0, c1);
+    MBS.forEach(([, lb]) => { const c = $('th', 'sb-mbg', lb); c.colSpan = 3; h1.append(c); ['KH', 'Thực tế', 'So KH'].forEach((l, i) => h2.append($('th', i ? '' : 'sb-mbg', l))); });
+    const cn = $('th', '', 'Ghi chú / biên bản'); cn.rowSpan = 2; h1.append(cn); th.append(h1, h2); t.append(th);
+    const tb = $('tbody');
+    F.forEach((x, i) => { const r = mbRow(S, x.f), tr = $('tr'); tr.append($('td', 'n', String(i + 1)), $('td', 'sb-mbf', x.f));
+      MBS.forEach(([kk, , , , , src]) => { const kh = mbKh(x, r, kk), a = (r && r['a' + kk]) || '', [tone, txt] = st(kh, a);
+        const ki = $('input', 'sb-in sb-mbd' + (r && r['k' + kk] ? ' man' : '')); ki.type = 'date'; ki.value = kh; ki.setAttribute('aria-label', x.f + ' – KH');
+        ki.title = x.kh[kk] ? 'KH theo tiến độ (' + src + '): ' + fd(x.kh[kk]) + (r && r['k' + kk] ? ' · đang sửa tay – xoá trắng để lấy lại' : ' · sửa tay được') : 'Tiến độ chưa có ' + src + ' – nhập tay';
+        const ai = $('input', 'sb-in sb-mbd'); ai.type = 'date'; ai.value = a; ai.setAttribute('aria-label', x.f + ' – ngày thực tế');
+        if (RO) ki.readOnly = ai.readOnly = true; else {
+          ki.addEventListener('change', () => { const R = get(x), v = ki.value; if (!v || v === x.kh[kk]) delete R['k' + kk]; else R['k' + kk] = v; save(); setTimeout(() => render(true), 0); });
+          ai.addEventListener('change', () => { const R = get(x); if (ai.value) R['a' + kk] = ai.value; else delete R['a' + kk]; save(); setTimeout(() => render(true), 0); }); }
+        const c1 = $('td', 'sb-mbg'), c2 = $('td'); c1.append(ki); c2.append(ai); tr.append(c1, c2, $('td', 'sb-mbs ' + tone, txt)); });
+      const ni = $('input', 'sb-in'); ni.type = 'text'; ni.value = (r && r.note) || ''; ni.setAttribute('aria-label', x.f + ' – ghi chú'); if (!RO) ni.placeholder = 'số biên bản, lý do chậm…';
+      if (RO) ni.readOnly = true; else ni.addEventListener('change', () => { const R = get(x); R.note = ni.value.trim(); save(); });
+      const cN = $('td'); cN.append(ni); tr.append(cN); tb.append(tr); });
+    t.append(tb); box.append(t); W.append(box);
+    W.append($('div', 'sb-note', 'Ngày KH: ① = bắt đầu Marking · ② = kết thúc Công tác xây trát · ③ = bắt đầu Chống thấm của từng tầng trong 📅 Tiến độ. Ô KH viền cam = đã sửa tay. Mốc quá KH mà chưa có ngày thực tế hiện ở 🚨 Cảnh báo (Tổng quan).'));
+  }
+
   // ---------- vẽ ----------
-  const VIEWS = { dash, plan, task, kh: kehoach, log: report, crew, mat, cost, issue, rep: report, file, sd: shopdraw, qa: qaqc, info, cp: cpView };   // V1.5.11: bỏ tab Nhật ký – báo cáo ngày ở tab Báo cáo
+  const VIEWS = { dash, plan, task, kh: kehoach, log: report, crew, mat, cost, issue, rep: report, file, sd: shopdraw, qa: qaqc, info, cp: cpView, mb: mbView };   // V1.5.11: bỏ tab Nhật ký – báo cáo ngày ở tab Báo cáo
   let rendering = false;
   // 💼 V1.8.0: tab QUẢN LÝ CHI PHÍ – bảng tính KHTC (khtc.html) trong khung riêng nằm ngay dưới trang (không vẽ lại khi trang vẽ lại)
   //   Máy tính: đầy đủ (sửa ô, công thức, tải Excel). Điện thoại / bản xem: chỉ xem thẻ số liệu + bảng phân bổ (ảnh chụp S.khtc.snap).
@@ -2196,7 +2237,7 @@
       else {
         fix(S); snapHist(S);
         const nav = $('nav', 'sb-tabs'); nav.setAttribute('aria-label', 'Mục công trình');
-        const badge = { task: S.tasks.filter(taskLate).length, issue: S.issues.filter(x => x.st !== 'dong').length, mat: S.mats.filter(m => m.st !== 've' && m.need && m.need <= addD(today(), 3)).length, qa: S.subs.filter(subBad).length + (S.qas || []).filter(qaBad).length };   // V1.6.5: số đỏ trên tab Shopdrawing (chờ duyệt / quá hạn) và QA/QC (không đạt, NCR chưa khắc phục)
+        const badge = { task: S.tasks.filter(taskLate).length, issue: S.issues.filter(x => x.st !== 'dong').length, mat: S.mats.filter(m => m.st !== 've' && m.need && m.need <= addD(today(), 3)).length, qa: S.subs.filter(subBad).length + (S.qas || []).filter(qaBad).length, mb: mbLate(S).length };   // V1.6.5: số đỏ trên tab Shopdrawing (chờ duyệt / quá hạn) và QA/QC (không đạt, NCR chưa khắc phục)
         if (GL() && !GTABS.includes(tab)) tab = 'plan';
         if (tab === 'sd') tab = 'qa';   // V1.6.8: tab Shopdrawing cũ
         TABS.filter(([k]) => (!RO || k !== 'file') && (!GL() || GTABS.includes(k))).forEach(([k, l]) => { const b = $('button', 'sb-tab' + (k === tab ? ' on' : ''), l); b.type = 'button'; if (k === tab) b.setAttribute('aria-current', 'page'); if (badge[k]) b.append($('i', '', String(badge[k]))); b.addEventListener('click', () => { tab = k; render(true); window.scrollTo(0, 0); }); nav.append(b); });
