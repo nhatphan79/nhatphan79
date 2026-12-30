@@ -464,7 +464,7 @@ const MST = { de: 'đề xuất', duyet: 'đã duyệt', dat: 'đã đặt', ve:
 const ITYPE = { ht: 'Hiện trường', kt: 'Kỹ thuật', td: 'Tiến độ', cp: 'Chi phí', pd: 'Xin duyệt' };
 const IST = { mo: 'mới', xl: 'đang xử lý', cd: 'chờ duyệt', dong: 'xong' };
 const plab = p => p.g && p.t ? p.g + ' – ' + p.t : (p.t || p.g || '');
-const cut = (t, n) => (t = String(t || '').replace(/\s+/g, ' ').trim()).length > n ? t.slice(0, n - 1) + '…' : t;
+const cut = t => String(t || '').replace(/\s+/g, ' ').trim();   // V2.2.60: không cắt chữ – ghi đủ (tin dài tự tách nhiều tin)
 const taskLate = (t, d) => t.st !== 'done' && t.due && t.due < d;
 const CATS0 = { qs: 'QS', qaqc: 'QA/QC', shop: 'Shopdrawing', ht: 'Hiện trường', cdt: 'Chủ đầu tư' };
 let CATS = CATS0;
@@ -481,12 +481,12 @@ const o = ['📊 TỔNG QUAN ' + fdFull(d), head(S)];
 const ds = S.start ? days(S.start, d) : null, dl = S.end ? days(d, S.end) : null;
 o.push('📍 Giai đoạn: ' + (S.phase || '—') + (ds != null && ds >= 0 ? ' · ngày thứ ' + (ds + 1) : '') + (dl != null ? (dl >= 0 ? ' · còn ' + dl + ' ngày' : ' · QUÁ HẠN ' + (-dl) + ' ngày') : ''));
 o.push('📈 Tiến độ: thực tế ' + pr.tt + '% / kế hoạch ' + pr.kh + '% → ' + (late < -5 ? '🔴 CHẬM ' + (-late) + '%' : late > 5 ? '🟢 vượt ' + late + '%' : slow.length ? '🟡 tổng thể đúng kế hoạch, ' + slow.length + ' hạng mục chậm' : '🟢 đúng kế hoạch'));
-slow.slice(0, 4).forEach(p => o.push('   ' + (lagDays(p, d) >= 3 ? '🔴' : '🟡') + ' ' + cut(plab(p), 50) + ': ' + (p.e && d > p.e ? 'QUÁ HẠN ' + days(p.e, d) + ' ngày' : 'chậm ' + lagDays(p, d) + ' ngày') + ' (' + num(p.pct) + '% / KH ' + planPct(p, d) + '%)'));
+slow.forEach(p => o.push('   ' + (lagDays(p, d) >= 3 ? '🔴' : '🟡') + ' ' + cut(plab(p), 50) + ': ' + (p.e && d > p.e ? 'QUÁ HẠN ' + days(p.e, d) + ' ngày' : 'chậm ' + lagDays(p, d) + ' ngày') + ' (' + num(p.pct) + '% / KH ' + planPct(p, d) + '%)'));
 const ms = plan.filter(p => p.mile && num(p.pct) < 100 && p.e).sort((a, b) => a.e < b.e ? -1 : 1)[0];
 if (ms) o.push('🏁 Mốc nghiệm thu: ' + cut(ms.t, 50) + ' – ' + fd(ms.e) + (days(d, ms.e) >= 0 ? ' (còn ' + days(d, ms.e) + ' ngày)' : ' (QUÁ ' + days(ms.e, d) + ' ngày)'));
 const T = todayTasks(S, d), nl = L(S, 'tasks').filter(t => taskLate(t, d)).length;
 o.push('', '✅ HÔM NAY: ' + T.length + ' việc' + (nl ? ' · ' + nl + ' quá hạn' : ''));
-T.slice(0, 8).forEach(t => o.push(taskLine(t, d))); if (T.length > 8) o.push('  … và ' + (T.length - 8) + ' việc nữa');
+T.forEach(t => o.push(taskLine(t, d))); 
 if (!T.length) o.push('• Không có việc tới hạn 👍');
 const logs = L(S, 'logs').slice().sort((a, b) => a.d < b.d ? 1 : -1), lg = logs.find(x => x.d <= d);
 if (lg) { const teams = L(S, 'teams'), parts = teams.map(t => num((lg.crew || {})[t.id]) ? t.name + ' ' + num(lg.crew[t.id]) : '').filter(Boolean);
@@ -494,18 +494,18 @@ const n = Object.values(lg.crew || {}).reduce((a, x) => a + num(x), 0) + num(lg.
 o.push('', '👷 Nhân lực ' + (lg.d === d ? 'hôm nay' : fd(lg.d)) + ': ' + n + ' người' + (parts.length ? ' (' + parts.join(', ') + ')' : ''));
 if (lg.next && lg.d === addD(d, -1)) o.push('📅 Kế hoạch hôm nay (ghi hôm qua): ' + cut(lg.next, 160)); }
 const M = L(S, 'mats').filter(m => m.st !== 've' && (!m.need || m.need <= addD(d, 7))).sort((a, b) => (a.need || '9') < (b.need || '9') ? -1 : 1);
-if (M.length) { o.push('', '🧱 VẬT TƯ 7 NGÀY TỚI:'); M.slice(0, 6).forEach(m => o.push('• ' + (m.need && m.need < d ? '❗' : '') + cut(m.name, 40) + ' ' + (m.qty || '') + ' ' + (m.unit || '') + (m.need ? ' – cần ' + fd(m.need) : '') + ' (' + (MST[m.st] || '') + ')')); }
+if (M.length) { o.push('', '🧱 VẬT TƯ 7 NGÀY TỚI:'); M.forEach(m => o.push('• ' + (m.need && m.need < d ? '❗' : '') + cut(m.name, 40) + ' ' + (m.qty || '') + ' ' + (m.unit || '') + (m.need ? ' – cần ' + fd(m.need) : '') + ' (' + (MST[m.st] || '') + ')')); }
 const B = L(S, 'budget').reduce((a, b) => a + num(b.est), 0) || num(S.value), C = L(S, 'costs').reduce((a, x) => a + num(x.amt), 0),
 I = L(S, 'incomes').reduce((a, x) => a + num(x.amt), 0), debt = L(S, 'costs').filter(x => !x.paid).reduce((a, x) => a + num(x.amt), 0);
 if (B || C || I) o.push('', '💰 Đã chi ' + short(C) + (B ? '/' + short(B) + ' (' + Math.round(C / B * 100) + '%)' : '') + ' · Đã thu ' + short(I) + ' · Dòng tiền ' + short(I - C) + (debt ? ' · Còn nợ ' + short(debt) : ''));
 const X = L(S, 'issues').filter(x => x.st !== 'dong').sort((a, b) => (a.due || '9') < (b.due || '9') ? -1 : 1);
 o.push('', '⚠️ VẤN ĐỀ: ' + X.length + ' đang mở' + (X.filter(x => x.st === 'cd').length ? ' · ' + X.filter(x => x.st === 'cd').length + ' chờ duyệt' : ''));
-X.slice(0, 5).forEach(x => o.push(issueLine(x, d))); if (!X.length) o.push('• Không có vấn đề tồn đọng 👍');
+X.forEach(x => o.push(issueLine(x, d))); if (!X.length) o.push('• Không có vấn đề tồn đọng 👍');
 if (!L(S, 'logs').some(x => x.d === addD(d, -1)) && L(S, 'logs').length) o.push('', '📓 Nhắc: hôm qua chưa ghi nhật ký.');
-let t = o.join('\n'); if (t.length > 1990) t = t.slice(0, 1985) + '\n…'; return t;
+return o.join('\n');
 }
-const todayText = (S, d = today()) => { const T = todayTasks(S, d); return ['✅ VIỆC HÔM NAY ' + fdFull(d), head(S), ...(T.length ? T.slice(0, 20).map(t => taskLine(t, d)) : ['• Không có việc tới hạn 👍'])].join('\n').slice(0, 1990); };
-const issueText = (S, d = today()) => { const X = L(S, 'issues').filter(x => x.st !== 'dong'); return ['⚠️ VẤN ĐỀ ĐANG MỞ', head(S), ...(X.length ? X.slice(0, 15).map(x => issueLine(x, d)) : ['• Không có vấn đề tồn đọng 👍'])].join('\n').slice(0, 1990); };
+const todayText = (S, d = today()) => { const T = todayTasks(S, d); return ['✅ VIỆC HÔM NAY ' + fdFull(d), head(S), ...(T.length ? T.map(t => taskLine(t, d)) : ['• Không có việc tới hạn 👍'])].join('\n'); };
+const issueText = (S, d = today()) => { const X = L(S, 'issues').filter(x => x.st !== 'dong'); return ['⚠️ VẤN ĐỀ ĐANG MỞ', head(S), ...(X.length ? X.map(x => issueLine(x, d)) : ['• Không có vấn đề tồn đọng 👍'])].join('\n'); };
 // V2.2.60 (anh Nhật 30/12): báo cáo 8h – tên nhóm IN ĐẬM (chữ Unicode đậm, Zalo bot không có định dạng) + GHI HẾT chi tiết, không cắt chữ / không giới hạn dòng (dài thì gửi nhiều tin)
 const bold = t => String(t || '').normalize('NFD').replace(/[A-Za-z0-9]/g, ch => { const c = ch.charCodeAt(0); return String.fromCodePoint(c >= 97 ? 0x1D5EE + c - 97 : c >= 65 ? 0x1D5D4 + c - 65 : 0x1D7EC + c - 48); }).normalize('NFC');
 function alertText(S, d = today(), afterHour = true) {
@@ -533,11 +533,11 @@ const X = L(S, 'issues').filter(x => x.st !== 'dong' && x.due && x.due <= d).sor
 const M = L(S, 'mats').filter(m => m.st !== 've' && m.need && m.need <= d).sort((a, b) => a.need < b.need ? -1 : 1);
 const DW = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'], dw = s => DW[new Date(s + 'T00:00').getDay()] + ' ' + fd(s);
 const o = ['🗓️ KẾ HOẠCH NGÀY ' + fdFull(d) + ' (' + DW[new Date(d + 'T00:00').getDay()] + ')', head(S)];
-o.push('', '1. Thi công:', ...(P.length ? P.slice(0, 12).map(p => '- ' + cut(plab(p), 70) + (p.s === d ? ' (bắt đầu)' : lagDays(p, d) >= 1 ? ' (chậm ' + lagDays(p, d) + ' ngày)' : '')) : ['- Không']));
-o.push('', '2. Công việc:', ...(T.length ? T.slice(0, 12).map(t => '- ' + (t.pri === 'cao' ? '🔴 ' : '') + cut(t.t, 70) + (t.who ? ' (' + t.who + ')' : '') + ' – hạn ' + dw(t.due) + (t.due < today() ? ' ❗trễ' : '')) : ['- Không']));
-o.push('', '3. Cần giải quyết:', ...(X.length ? X.slice(0, 8).map(x => '- ' + cut(x.t, 70) + (x.who ? ' (' + x.who + ')' : '') + ' – hạn ' + fd(x.due)) : ['- Không']));
-o.push('', '4. Vật tư cần về:', ...(M.length ? M.slice(0, 8).map(m => '- ' + cut(m.name, 40) + (m.qty ? ' ' + m.qty + ' ' + (m.unit || '') : '') + ' – cần ' + dw(m.need) + (m.sup ? ' (' + m.sup + ')' : '') + (m.by ? ' · đề xuất: ' + m.by : '')) : ['- Không']));
-let t = o.join('\n'); if (t.length > 1990) t = t.slice(0, 1985) + '\n…'; return t;
+o.push('', '1. Thi công:', ...(P.length ? P.map(p => '- ' + cut(plab(p), 70) + (p.s === d ? ' (bắt đầu)' : lagDays(p, d) >= 1 ? ' (chậm ' + lagDays(p, d) + ' ngày)' : '')) : ['- Không']));
+o.push('', '2. Công việc:', ...(T.length ? T.map(t => '- ' + (t.pri === 'cao' ? '🔴 ' : '') + cut(t.t, 70) + (t.who ? ' (' + t.who + ')' : '') + ' – hạn ' + dw(t.due) + (t.due < today() ? ' ❗trễ' : '')) : ['- Không']));
+o.push('', '3. Cần giải quyết:', ...(X.length ? X.map(x => '- ' + cut(x.t, 70) + (x.who ? ' (' + x.who + ')' : '') + ' – hạn ' + fd(x.due)) : ['- Không']));
+o.push('', '4. Vật tư cần về:', ...(M.length ? M.map(m => '- ' + cut(m.name, 40) + (m.qty ? ' ' + m.qty + ' ' + (m.unit || '') : '') + ' – cần ' + dw(m.need) + (m.sup ? ' (' + m.sup + ')' : '') + (m.by ? ' · đề xuất: ' + m.by : '')) : ['- Không']));
+return o.join('\n');
 }
 function weekText(S, a) {   // V1.5.18: 🗓️ KẾ HOẠCH TUẦN (a = thứ 2 tuần tới) – gửi Zalo sáng thứ 7
 const b = addD(a, 6);
@@ -547,11 +547,11 @@ const X = L(S, 'issues').filter(x => x.st !== 'dong' && x.due && x.due <= b).sor
 const M = L(S, 'mats').filter(m => m.st !== 've' && m.need && m.need <= b).sort((x, y) => x.need < y.need ? -1 : 1);
 const DW = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'], dw = s => DW[new Date(s + 'T00:00').getDay()] + ' ' + fd(s), td = today();
 const o = ['🗓️ KẾ HOẠCH TUẦN ' + fd(a) + ' – ' + fdFull(b), head(S)];
-o.push('', '1. Thi công:', ...(P.length ? P.slice(0, 15).map(p => '- ' + cut(plab(p), 70) + (p.s >= a ? ' (bắt đầu ' + dw(p.s) + ')' : '') + (p.e <= b ? ' – xong ' + dw(p.e) : '') + (lagDays(p, td) >= 1 ? ' ⚠ đang chậm ' + lagDays(p, td) + ' ngày' : '')) : ['- Không']));
-o.push('', '2. Công việc:', ...(T.length ? T.slice(0, 15).map(t => '- ' + (t.pri === 'cao' ? '🔴 ' : '') + cut(t.t, 70) + (t.who ? ' (' + t.who + ')' : '') + ' – hạn ' + dw(t.due) + (t.due < td ? ' ❗trễ' : '')) : ['- Không']));
-o.push('', '3. Cần giải quyết:', ...(X.length ? X.slice(0, 10).map(x => '- ' + cut(x.t, 70) + (x.who ? ' (' + x.who + ')' : '') + ' – hạn ' + dw(x.due) + (x.due < td ? ' ❗trễ' : '')) : ['- Không']));
-o.push('', '4. Vật tư cần về:', ...(M.length ? M.slice(0, 10).map(m => '- ' + cut(m.name, 40) + (m.qty ? ' ' + m.qty + ' ' + (m.unit || '') : '') + ' – cần ' + dw(m.need) + (m.sup ? ' (' + m.sup + ')' : '') + (m.by ? ' · đề xuất: ' + m.by : '')) : ['- Không']));
-let t = o.join('\n'); if (t.length > 1990) t = t.slice(0, 1985) + '\n…'; return t;
+o.push('', '1. Thi công:', ...(P.length ? P.map(p => '- ' + cut(plab(p), 70) + (p.s >= a ? ' (bắt đầu ' + dw(p.s) + ')' : '') + (p.e <= b ? ' – xong ' + dw(p.e) : '') + (lagDays(p, td) >= 1 ? ' ⚠ đang chậm ' + lagDays(p, td) + ' ngày' : '')) : ['- Không']));
+o.push('', '2. Công việc:', ...(T.length ? T.map(t => '- ' + (t.pri === 'cao' ? '🔴 ' : '') + cut(t.t, 70) + (t.who ? ' (' + t.who + ')' : '') + ' – hạn ' + dw(t.due) + (t.due < td ? ' ❗trễ' : '')) : ['- Không']));
+o.push('', '3. Cần giải quyết:', ...(X.length ? X.map(x => '- ' + cut(x.t, 70) + (x.who ? ' (' + x.who + ')' : '') + ' – hạn ' + dw(x.due) + (x.due < td ? ' ❗trễ' : '')) : ['- Không']));
+o.push('', '4. Vật tư cần về:', ...(M.length ? M.map(m => '- ' + cut(m.name, 40) + (m.qty ? ' ' + m.qty + ' ' + (m.unit || '') : '') + ' – cần ' + dw(m.need) + (m.sup ? ' (' + m.sup + ')' : '') + (m.by ? ' · đề xuất: ' + m.by : '')) : ['- Không']));
+return o.join('\n');
 }
 return { overview, alertText, planText, weekText, setCats };
 })();
