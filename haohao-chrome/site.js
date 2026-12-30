@@ -139,7 +139,7 @@
       plan: PHASES0.map((g, i) => ({ id: uid(), g, t: g, s: addD(s0, i * 30), e: addD(s0, i * 30 + 29), pct: 0, mile: i === 1 || i === 5 })),
       tasks: [], logs: [], teams: [], mats: [], stock: [], budget: [], costs: [], incomes: [], issues: [], docs: [] };
   }
-  const fix = s => { ['plan', 'tasks', 'logs', 'teams', 'staff', 'mats', 'stock', 'budget', 'costs', 'incomes', 'issues', 'docs', 'shops', 'qas', 'subs', 'dmvt', 'mbs', 'vtt', 'vtton', 'vtsub'].forEach(k => { if (!Array.isArray(s[k])) s[k] = []; }); subMig(s); hdDef(s); return s; };
+  const fix = s => { ['plan', 'tasks', 'logs', 'teams', 'staff', 'mats', 'stock', 'budget', 'costs', 'incomes', 'issues', 'docs', 'shops', 'qas', 'subs', 'dmvt', 'mbs', 'vtt', 'vtton', 'vtsub', 'vtrem'].forEach(k => { if (!Array.isArray(s[k])) s[k] = []; }); subMig(s); hdDef(s); return s; };
   // V1.9.3: công trình Polaris – địa chỉ + chủ đầu tư mặc định theo HĐ 0711/2026/HĐXD/TTĐN-ACON (ô đang trống thì tự điền, anh sửa ở ✏️)
   const HD_POL = { addr: 'Thửa đất số 14, tờ bản đồ số 56, lô B3 thuộc khu phức hợp đô thị thương mại dịch vụ Royal Era 1, Phường Ngũ Hành Sơn, Thành phố Đà Nẵng', owner: 'Công ty TNHH Tân Thủy Đà Nẵng' };
   function hdDef(s) { if (!/polaris/i.test((s.code || '') + ' ' + (s.name || ''))) return; let ch = 0; if (!s.addr) { s.addr = HD_POL.addr; ch = 1; } if (!s.owner) { s.owner = HD_POL.owner; ch = 1; } if (ch && !RO) setTimeout(() => saveSoon(), 0); }
@@ -641,21 +641,26 @@
       else { c.append($('div', 'sb-big muted', 'Chưa điểm danh hôm nay')); if (!RO) { const b = $('button', 'sb-btn sm', '📋 Báo cáo ngày hôm nay'); b.type = 'button'; b.addEventListener('click', () => { openLog(S, d); }); c.append(b); } }
       if (!S.teams.length) c.append($('div', 'sb-note', 'Chưa có tổ đội – thêm ở mục 👷 Nhân lực.'));
       c.style.order = 3; g.append(c); }
-    // 5. vật tư
-    { const M = S.mats.filter(m => m.st !== 've' && (!m.need || m.need <= addD(d, 7))).sort((a, b) => (a.need || '9') < (b.need || '9') ? -1 : 1), c = card('5 · Vật tư nào cần chuẩn bị?');
-      c.querySelector('h3').append($('em', '', M.length ? M.length + ' loại trong 7 ngày tới' : ''));
-      const u = $('ul', 'sb-list'); M.slice(0, 6).forEach(m => { const li = $('li'); li.append($('span', '', (m.name || '?') + ' – ' + (m.qty || '') + ' ' + (m.unit || '')), $('small', m.need && m.need < d ? 'bad' : '', lbl(MST, m.st) + (m.need ? ' · cần ' + fd(m.need) : ''))); u.append(li); });
-      if (!M.length) u.append($('li', 'sb-none', 'Không có vật tư cần gấp')); c.append(u); c.style.order = 5; g.append(c); }
+    // 5. vật tư – V2.2.61: theo kiểm soát vật tư (dự trù tầng × tiến độ 7 ngày tới) so với kho → thiếu thì báo, 🔔 đưa sang Todo HaoHao để nhắc
+    { const N = vtNeed(S, d), c = card('5 · Vật tư nào cần chuẩn bị?', N.some(x => x.thieu > 0) ? 'warn' : ''), Z = N.filter(x => x.thieu > 0);
+      c.querySelector('h3').append($('em', Z.length ? 'bad' : '', Z.length ? Z.length + ' loại thiếu cho 7 ngày tới' : ''));
+      const u = $('ul', 'sb-list sb-vtneed'); S.vtrem = Array.isArray(S.vtrem) ? S.vtrem : [];
+      Z.forEach(x => { const li = $('li', 'late'), nm = $('span', '', x.m.name); nm.append($('small', '', 'cần ' + vtFmt(x.need) + ' ' + x.m.unit + ' đến ' + fdFull(addD(d, 7)) + ' · kho ' + (x.tonTay ? 'kiểm kê ' : '≈ ') + vtFmt(x.kho)));
+        const r = S.vtrem.find(z => z.id === x.k) || { id: x.k }, txt = '🧱 Đặt ' + x.m.name + ': thiếu ' + vtFmt(x.thieu) + ' ' + x.m.unit + ' cho 7 ngày tới (cần ' + vtFmt(x.need) + ', kho ' + vtFmt(x.kho) + ')';
+        const bl = $('b', 'bad', 'thiếu ' + vtFmt(x.thieu) + ' ' + x.m.unit); li.append(nm, bl);
+        if (!RO && !GL()) { const on = !!todoOf(r), bt = $('button', 'sb-btn sm' + (on ? '' : ' ghost'), on ? '🔔 Đang nhắc' : '🔔 Nhắc'); bt.type = 'button'; bt.title = on ? 'Bấm để bỏ nhắc trong Todo HaoHao' : 'Đưa sang Todo HaoHao – nhắc 7:30 + báo Zalo';
+          bt.addEventListener('click', () => { if (!S.vtrem.includes(r)) S.vtrem.push(r); if (!todoOf(r)) r.due = new Date().getHours() < 7 ? d : addD(d, 1); remind(r, txt, S); }); li.append(bt); }
+        u.append(li); });
+      if (!N.length) u.append($('li', 'sb-none', 'Chưa có dự trù vật tư – nạp ở tab 🧱 Vật tư'));
+      else if (!Z.length) u.append($('li', 'sb-none', 'Đủ vật tư cho 7 ngày tới 👍'));
+      if (N.length) { const lk = $('button', 'sb-btn ghost sm', '🧱 Xem kiểm soát vật tư'); lk.type = 'button'; lk.addEventListener('click', () => { tab = 'mat'; render(true); }); c.append(u, lk); } else c.append(u);
+      c.style.order = 5; g.append(c); }
     // 6. chi phí
     { const B = S.budget.reduce((a, b) => a + num(b.est), 0) || num(S.value), C = spent(S), I = S.incomes.reduce((a, x) => a + num(x.amt), 0), debt = S.costs.filter(x => !x.paid).reduce((a, x) => a + num(x.amt), 0);
       const c = card('6 · Chi phí và dòng tiền ra sao?', C > B && B ? 'warn' : '');
       const k = $('div', 'sb-kpis'); k.append(kpi('Đã chi', short(C), B ? Math.round(C / B * 100) + '% dự toán' : 'chưa có dự toán', C > B && B ? 'bad' : ''), kpi('Đã thu', short(I), num(S.value) ? Math.round(I / num(S.value) * 100) + '% giá trị HĐ' : ''), kpi('Dòng tiền', short(I - C), I - C < 0 ? 'đang ứng tiền' : 'dương', I - C < 0 ? 'bad' : 'good'), kpi('Còn nợ', short(debt), 'chi chưa trả', debt ? 'warn' : ''));
       c.append(k); if (B) c.append(bar(C / B * 100, C > B ? 'bad' : '')); c.style.order = 6; c.classList.add('span2'); g.append(c); }
-    // 7. vấn đề
-    { const I = S.issues.filter(x => x.st !== 'dong').sort((a, b) => (a.due || '9') < (b.due || '9') ? -1 : 1), cd = I.filter(x => x.st === 'cd').length, c = card('7 · Vấn đề nào tồn đọng, ai xử lý?', 'wide');
-      c.querySelector('h3').append($('em', I.some(x => x.due && x.due < d) ? 'bad' : '', I.length + ' đang mở' + (cd ? ' · ' + cd + ' chờ duyệt' : '')));
-      const u = $('ul', 'sb-list'); I.slice(0, 6).forEach(x => { const li = $('li'); li.append($('span', 'sb-tag', lbl(ITYPE, x.type) || 'Vấn đề'), $('span', '', x.t || '(chưa ghi)'), $('small', x.due && x.due < d ? 'bad' : '', [x.who ? '👤 ' + x.who : '👤 chưa giao', lbl(IST, x.st), x.due ? 'hạn ' + fd(x.due) : ''].filter(Boolean).join(' · '))); if (x.due && x.due < d) li.classList.add('late'); u.append(li); });
-      if (!I.length) u.append($('li', 'sb-none', 'Không có vấn đề tồn đọng 👍')); c.append(u); c.style.order = 7; g.append(c); }
+    // 7. vấn đề – V2.2.61: bỏ khỏi Tổng quan (anh Nhật 30/12)
     g.classList.add('dash'); W.append(g);
     if (!RO && (!data.lastBackup || days(data.lastBackup, d) > 7)) { const n = $('div', 'sb-remind'); n.append($('span', '', '💾 ' + (data.lastBackup ? 'Đã ' + days(data.lastBackup, d) + ' ngày chưa sao lưu.' : 'Chưa sao lưu lần nào.') + ' Dữ liệu chỉ nằm trong Chrome máy này.')); const b = $('button', 'sb-btn sm', 'Sao lưu ngay'); b.type = 'button'; b.addEventListener('click', backup); n.append(b); W.append(n); }
   }
@@ -1429,6 +1434,14 @@
     const kids = D.mats.map(() => null), par = D.mats.map(() => -1), w1 = k => k.split(/[\s,–-]+/)[0];
     D.mats.forEach((m, j) => { if (!/tổng/i.test(m.name)) return; const L = []; for (let i = j - 1; i >= 0 && par[i] < 0 && !kids[i] && !/tổng/i.test(D.mats[i].name) && D.mats[i].unit === m.unit && w1(mk[i]) === w1(mk[j]); i--) L.unshift(i); if (L.length) { kids[j] = L; L.forEach(i => par[i] = j); now[j] = L.reduce((a, i) => a + now[i], 0); } });
     return { D, mk, inn, ton, use, tot, now, pf, src, kids, par };
+  }
+  // V2.2.61: cần trong 7 ngày tới = dự trù tầng × (KH % tại d+7 − % thực tế) của công tác tương ứng (xây/trát, cán nền) · kho = tồn kiểm kê, chưa đếm thì ≈ Đã về − Định mức theo KL
+  function vtNeed(S, d) {
+    const C = vtCalc(S); if (!C) return []; const by = re => { const M = new Map(); (S.plan || []).forEach(p => { if (re.test(p.t || '') && p.g && p.s && p.e) M.set(vtK(p.g), p); }); return f => { const k = vtK(f); if (M.has(k)) return M.get(k); const wd = (a, b) => (' ' + a + ' ').includes(' ' + b + ' '); for (const [pk, v] of M) if (k.length > 2 && pk.length > 2 && (wd(pk, k) || wd(k, pk))) return v; return null; }; };
+    const tx = by(/công tác xây/i), tn = by(/cán nền/i), d7 = addD(d, 7);
+    const need = C.D.mats.map((m, j) => { const tk = /cán nền/i.test(m.name) ? tn : tx; return C.D.rows.reduce((a, r) => { const p = tk(r.f); if (!p) return a; const f = Math.max(0, planPct(p, d7) - Math.min(100, num(p.pct))) / 100; return a + (+r.v[j] || 0) * f; }, 0); });
+    C.D.mats.forEach((m, j) => { if (C.kids[j]) need[j] = C.kids[j].reduce((a, i) => a + need[i], 0); });
+    return C.D.mats.map((m, j) => { if (C.par[j] >= 0 || !need[j]) return null; const tonTay = C.ton[j] != null, kho = tonTay ? C.ton[j] : Math.max(0, C.inn[j] - C.now[j]); return { m, j, k: C.mk[j], need: need[j], kho, tonTay, thieu: need[j] - kho }; }).filter(Boolean).sort((a, b) => b.thieu / (b.need || 1) - a.thieu / (a.need || 1));
   }
   const vtOver = S => { const C = vtCalc(S); if (!C) return []; return C.D.mats.map((m, j) => ({ m, j, p: C.now[j] > 0 ? Math.round((C.use[j] / C.now[j] - 1) * 100) : 0 })).filter(x => C.use[x.j] && C.now[x.j] > 0 && x.p > 5); };
   function vtView(W, S) {

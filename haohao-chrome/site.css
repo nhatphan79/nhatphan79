@@ -759,3 +759,10 @@ input.sb-scode.man { color: #7A5AF8; }
 /* V2.2.59: cột ⚠ Chưa bàn giao (Tiến độ) */
 th.sb-nobgh { color: var(--bad); white-space: normal; font-size: 11px; line-height: 1.2; }
 td.mk .sb-chk:checked { accent-color: #C0392B; }
+/* V2.2.61: thẻ 5 · vật tư cần chuẩn bị (7 ngày tới) */
+.sb-vtneed li { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 10px; }
+.sb-vtneed li > span { font-weight: 700; color: var(--ink); min-width: 0; }
+.sb-vtneed li > span small { display: block; font-weight: 500; color: var(--soft); font-size: 11.5px; margin-top: 2px; }
+.sb-vtneed li > b.bad { color: var(--bad); white-space: nowrap; font-size: 13px; }
+.sb-vtneed li .sb-btn { white-space: nowrap; }
+.sb-vtneed li > span small { white-space: normal; overflow-wrap: anywhere; }
