@@ -157,6 +157,7 @@
   // V1.3.2: chậm tính theo NGÀY = số ngày đã trôi qua − số ngày làm được (theo % thực tế). ≥3 ngày → đỏ, 1–2 ngày → cam.
   const lagDays = (p, d = today()) => { if (!p.s || !p.e || num(p.pct) >= 90 || d <= p.e) return 0; return days(p.e, d); };   // V2.1.2: chỉ chậm khi QUA ngày kết thúc mà chưa xong (đang trong thời gian làm thì không chậm)
   const NOBG = '⚠ Chưa bàn giao mặt bằng';
+  const nbFloors = S => { const out = []; (S.plan || []).forEach(p => { if (p.nobg && num(p.pct) < 100 && p.g && !out.includes(p.g)) out.push(p.g); }); return out; };   // V2.2.63: các tầng chưa bàn giao MB (theo thứ tự tiến độ)
   const pState = p => { const d = today(), tt = num(p.pct), lg = lagDays(p, d);
     if (tt >= 100) return ['ok', 'Xong'];
     if (p.nobg) return ['late', '⚠ Chưa bàn giao MB'];   // V2.2.59: mốc chưa bàn giao mặt bằng → cảnh báo đỏ (thay cho Chậm X ngày)
@@ -2075,7 +2076,7 @@
     const matNext = S.mats.filter(m => m.st !== 've' && m.need && m.need <= P.next.b).sort((a, b) => a.need < b.need ? -1 : 1);
     const isNew = S.issues.filter(x => inP(x.d, P)), isClosed = S.issues.filter(x => x.st === 'dong' && inP(x.closed, P)), isOpen = S.issues.filter(x => x.st !== 'dong');
     const items = S.plan.filter(p => p.s && p.e && p.s <= P.b && p.e >= P.a);
-    const klItems = S.plan.filter(p => p.s && p.e && p.s <= P.b);   // V2.2.12: bảng Khối lượng – mọi hạng mục đã bắt đầu tới cuối kỳ (kể cả đã xong) để theo dõi
+    const klItems = S.plan.filter(p => p.s && p.e && p.s <= P.b && !(p.nobg && num(p.pct) < 100));   // V2.2.63: hạng mục chưa bàn giao MB không liệt kê ở mục 2 – ghi theo tầng ở mục 4   // V2.2.12: bảng Khối lượng – mọi hạng mục đã bắt đầu tới cuối kỳ (kể cả đã xong) để theo dõi
     const photos = logs.reduce((a, l) => a + ((l.photos || []).length || num(l.pc)), 0);
     return { P, klItems, startKh, startTt, endKh, endTt, logs, crewT, other, cong, rain, done, added, late, nextT, costs, inc, cSum, iSum, byCat, cAll, iAll, debt, B, stIn, stOut, matNext, isNew, isClosed, isOpen, items, photos };
   }
@@ -2093,7 +2094,7 @@
   const ord3 = { cao: 0, tb: 1, thap: 2 };
   function repLead(S, R) {
     const P = R.P, dE = P.b < today() ? P.b : today();
-    const slow = R.items.filter(p => lagDays(p, dE) >= 1).sort((a, b) => lagDays(b, dE) - lagDays(a, dE));
+    const slow = R.items.filter(p => !p.nobg && lagDays(p, dE) >= 1).sort((a, b) => lagDays(b, dE) - lagDays(a, dE));
     const maxLag = slow.length ? lagDays(slow[0], dE) : 0;
     const verdict = R.endTt + 5 < R.endKh || maxLag >= 3 ? 'CHẬM' : maxLag >= 1 ? 'chậm nhẹ' : 'đúng kế hoạch';
     const done = R.done.slice().sort((a, b) => (ord3[a.pri] ?? 1) - (ord3[b.pri] ?? 1));
@@ -2120,6 +2121,7 @@
       if (kk === 's3c') qaWeek(S, P).filter(o => !hid('s3n', o.key)).forEach(o => L.push('• ' + o.txt));   // V2.2.27   // V2.2.21
       ad(kk); if (L.length === n0) L.push('• Không'); });
     L.push('', '4. VƯỚNG MẮC VÀ ĐỀ XUẤT');   // V2.2.16
+    { const F = nbFloors(S); if (F.length) L.push('• ⚠ Chưa bàn giao mặt bằng: ' + F.join(', ')); }   // V2.2.63
     X.slow.filter(p => lagDays(p, dE) >= 3 && !hid('s4', S4.slow(p))).forEach(p => L.push('• Hạng mục ' + plab(p) + ' chậm ' + lagDays(p, dE) + ' ngày' + (String(p.why || '').trim() ? ' – lý do: ' + String(p.why).trim() : '')));
     X.needs.slice(0, 6).filter(x => !hid('s4', S4.need(x))).slice(0, 5).forEach(x => L.push('• ' + (x.st === 'cd' ? '[Chờ duyệt] ' : '') + (x.t || '').split('\n')[0] + ' – ' + (x.who || 'chưa giao') + (x.due ? ', hạn ' + fd(x.due) : '')));
     X.late.slice(0, 5).filter(t => !hid('s4', S4.late(t))).slice(0, 4).forEach(t => L.push('• ' + (t.pri === 'cao' ? '🔴 ' : '') + '[' + catName(catOf(t)) + '] ' + t.t + ' – trễ ' + days(t.due, today()) + ' ngày')); ad('s4');
@@ -2241,7 +2243,7 @@
         c.append(sb); }); }
     // 4 vướng mắc cần chỉ đạo
     { const c = S2('4. Vướng mắc và đề xuất');   // V2.2.17: màu thường như các mục khác
-      const rows = [...X.slow.filter(p => lagDays(p, dE) >= 3).map(p => ['📅 Hạng mục ' + plab(p) + ' chậm ' + lagDays(p, dE) + ' ngày', String(p.why || '').trim() ? 'Lý do: ' + String(p.why).trim() : '']), ...X.needs.slice(0, 6).map(x => [(x.st === 'cd' ? '🖊 Chờ duyệt: ' : '⚠️ ') + (x.t || '').split('\n')[0], (x.who || 'chưa giao') + (x.due ? ' · hạn ' + fd(x.due) : '')]), ...X.late.slice(0, 5).map(t => [(t.pri === 'cao' ? '🔴 ' : '❗ ') + t.t, catName(catOf(t)) + ' · trễ ' + days(t.due, today()) + ' ngày'])];
+      const nbF = nbFloors(S), rows = [...(nbF.length ? [['⚠ Chưa bàn giao mặt bằng: ' + nbF.join(', '), nbF.length + ' tầng – chưa thi công được']] : []), ...X.slow.filter(p => lagDays(p, dE) >= 3).map(p => ['📅 Hạng mục ' + plab(p) + ' chậm ' + lagDays(p, dE) + ' ngày', String(p.why || '').trim() ? 'Lý do: ' + String(p.why).trim() : '']), ...X.needs.slice(0, 6).map(x => [(x.st === 'cd' ? '🖊 Chờ duyệt: ' : '⚠️ ') + (x.t || '').split('\n')[0], (x.who || 'chưa giao') + (x.due ? ' · hạn ' + fd(x.due) : '')]), ...X.late.slice(0, 5).map(t => [(t.pri === 'cao' ? '🔴 ' : '❗ ') + t.t, catName(catOf(t)) + ' · trễ ' + days(t.due, today()) + ' ngày'])];
       c.append(ul(rows, ([a, b], li) => li.append($('span', '', a), $('small', '', b)), 'Không có vướng mắc')); }
     // 5 kế hoạch kỳ tới
     { const c = S2('5. Kế hoạch ' + (rp.kind === 'w' ? (projWeek(S, P.next.a) ? 'tuần ' + projWeek(S, P.next.a) + ' tới' : 'tuần tới') : 'tháng tới') + ' (' + fd(P.next.a) + ' – ' + fd(P.next.b) + ')', 'sb-rpnext');   // V2.2.17: mục kế hoạch tới nổi bật
