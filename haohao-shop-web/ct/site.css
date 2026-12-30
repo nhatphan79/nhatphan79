@@ -752,3 +752,7 @@ input.sb-scode.man { color: #7A5AF8; }
 .sb-mb tr.sb-mbvg td.sb-mbf { color: var(--bad); }
 .sb-mb tr.sb-mbvg td.sb-mbf::after { content: ' ⚠'; }
 .sb-mb tr.sb-mbvg .sb-in { background: #FFF6F3; }
+/* V2.2.57: ghi chú bàn giao chữ đậm, rõ */
+.sb-mb td:last-child .sb-in { color: #1F2937; font-weight: 700; }
+.sb-mb td:last-child .sb-in::placeholder { color: #B0B7C3; font-weight: 400; }
+.sb-mb tr.sb-mbvg td:last-child .sb-in { color: #B42318; }
