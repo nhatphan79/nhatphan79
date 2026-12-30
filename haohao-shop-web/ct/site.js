@@ -2287,7 +2287,7 @@
     return out.map(f => ({ f, kh: M.get(f) })); };
   const mbRow = (S, f) => (S.mbs || []).find(r => r.f === f);
   const mbAuto = (x, r, k) => { if (k == 1) return x.kh[1] || ''; const p = mbKh(x, r, k - 1); return p ? addD(p, MBADD[k]) : ''; };
-  const mbKh = (x, r, k) => (r && r['k' + k]) || mbAuto(x, r, k);
+  const mbKh = (x, r, k) => mbAuto(x, r, k);   // V2.2.54: KH chỉ theo Tiến độ – không sửa tay (KH sửa tay cũ bỏ qua)
   const mbLate = S => { const d = today(), out = []; mbFloors(S).forEach(x => { const r = mbRow(S, x.f); MBS.forEach(([k, lb]) => { const kh = mbKh(x, r, k); if (kh && kh < d && !(r && r['a' + k])) out.push({ f: x.f, lb, n: days(kh, d) }); }); }); return out.sort((a, b) => b.n - a.n); };
   function mbView(W, S) {
     const d = today(), F = mbFloors(S);
@@ -2306,18 +2306,17 @@
     const tb = $('tbody');
     F.forEach((x, i) => { const r = mbRow(S, x.f), tr = $('tr'); tr.append($('td', 'n', String(i + 1)), $('td', 'sb-mbf', x.f));
       MBS.forEach(([kk, , , , , src]) => { const kh = mbKh(x, r, kk), a = (r && r['a' + kk]) || '', [tone, txt] = st(kh, a);
-        const ki = $('input', 'sb-in sb-mbd' + (r && r['k' + kk] ? ' man' : '')); ki.type = 'date'; ki.value = kh; ki.setAttribute('aria-label', x.f + ' – KH');
-        const au = mbAuto(x, r, kk); ki.title = au ? 'KH tự tính (' + (kk == 1 ? 'bắt đầu Marking' : src) + '): ' + fd(au) + (r && r['k' + kk] ? ' · đang sửa tay – xoá trắng để lấy lại' : ' · sửa tay được') : 'Chưa có KH – nhập tay';
+        const ki = $('span', 'sb-mbkh', kh ? fd(kh) : '–');
+        ki.title = kh ? 'KH theo 📅 Tiến độ (' + (kk == 1 ? 'bắt đầu Marking' : src) + ') – chỉ sửa được ở Tiến độ' : 'Tiến độ chưa có Marking cho tầng này';
         const ai = $('input', 'sb-in sb-mbd sb-mba' + (a ? ' on' : '')); ai.type = 'date'; ai.value = a; ai.setAttribute('aria-label', x.f + ' – ngày thực tế');
-        if (RO) ki.readOnly = ai.readOnly = true; else {
-          ki.addEventListener('change', () => { const R = get(x), v = ki.value; if (!v || v === mbAuto(x, R, kk)) delete R['k' + kk]; else R['k' + kk] = v; save(); setTimeout(() => render(true), 0); });
+        if (RO) ai.readOnly = true; else {
           ai.addEventListener('change', () => { const R = get(x); if (ai.value) R['a' + kk] = ai.value; else delete R['a' + kk]; save(); setTimeout(() => render(true), 0); }); }
         const c1 = $('td', 'sb-mbg'), c2 = $('td', 'sb-mba'); c1.append(ki); c2.append(ai); tr.append(c1, c2, $('td', 'sb-mbs ' + tone, txt)); });
       const ni = $('input', 'sb-in'); ni.type = 'text'; ni.value = (r && r.note) || ''; ni.setAttribute('aria-label', x.f + ' – ghi chú'); if (!RO) ni.placeholder = 'số biên bản, lý do chậm…';
       if (RO) ni.readOnly = true; else ni.addEventListener('change', () => { const R = get(x); R.note = ni.value.trim(); save(); });
       const cN = $('td'); cN.append(ni); tr.append(cN); tb.append(tr); });
     t.append(tb); box.append(t); W.append(box);
-    W.append($('div', 'sb-note', 'Ngày KH: ① = bắt đầu Marking của từng tầng trong 📅 Tiến độ · ② = KH ① + 8 ngày · ③ = KH ② + 4 ngày. Ô KH viền cam = đã sửa tay. Mốc quá KH mà chưa có ngày thực tế hiện ở 🚨 Cảnh báo (Tổng quan).'));
+    W.append($('div', 'sb-note', 'Ngày KH: ① = bắt đầu Marking của từng tầng trong 📅 Tiến độ · ② = KH ① + 8 ngày · ③ = KH ② + 4 ngày. Ngày KH tự theo Tiến độ, không sửa ở đây. Mốc quá KH mà chưa có ngày thực tế hiện ở 🚨 Cảnh báo (Tổng quan).'));
   }
 
   // ---------- vẽ ----------

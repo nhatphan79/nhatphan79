@@ -744,3 +744,4 @@ input.sb-scode.man { color: #7A5AF8; }
 .sb-vtk tr.sb-vtsub td.sb-vtn { padding-left: 22px; font-weight: 600; color: var(--ink); }
 .sb-vtk tr.sb-vtsub td.sb-vtn small { display: block; font-size: 11px; color: var(--soft); font-weight: 500; }
 .sb-vtk tr.sb-vtsub td.sb-vta { background: #F5FBF7; }
+.sb-mb .sb-mbkh { display: block; padding: 0 6px; font-size: 13px; color: var(--ink); white-space: nowrap; }
