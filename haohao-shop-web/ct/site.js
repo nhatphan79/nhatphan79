@@ -156,8 +156,10 @@
   // V2.1.1: thực tế ≥ 90% = ổn, không tính chậm (phần còn lại thường là defect)
   // V1.3.2: chậm tính theo NGÀY = số ngày đã trôi qua − số ngày làm được (theo % thực tế). ≥3 ngày → đỏ, 1–2 ngày → cam.
   const lagDays = (p, d = today()) => { if (!p.s || !p.e || num(p.pct) >= 90 || d <= p.e) return 0; return days(p.e, d); };   // V2.1.2: chỉ chậm khi QUA ngày kết thúc mà chưa xong (đang trong thời gian làm thì không chậm)
+  const NOBG = '⚠ Chưa bàn giao mặt bằng';
   const pState = p => { const d = today(), tt = num(p.pct), lg = lagDays(p, d);
     if (tt >= 100) return ['ok', 'Xong'];
+    if (p.nobg) return ['late', '⚠ Chưa bàn giao MB'];   // V2.2.59: mốc chưa bàn giao mặt bằng → cảnh báo đỏ (thay cho Chậm X ngày)
     if (tt >= 90) return ['ok', 'Đạt ' + tt + '%'];   // V2.1.1: ≥90% coi như ổn (còn ít defect) – không cảnh báo chậm / quá hạn
     if (lg) return ['late', 'Chậm ' + lg + ' ngày'];   // V2.1.2: qua ngày kết thúc mà chưa xong
     if (p.s && d < p.s) return ['', 'Chưa tới'];
@@ -782,12 +784,12 @@
   }
   function planTable(S) {
     const d = today(), box = $('div', 'sb-tw'), t = $('table', 'sb-t sb-pt'), th = $('thead'), hr = $('tr');
-    [['TT', 'n'], ['Công việc', ''], ['Bắt đầu', 'dt'], ['Số ngày', 'r dn'], ['Kết thúc', 'dt'], ['KH %', 'r pc'], ['Thực tế %', 'r pc'], ['🏁', 'c mk'], ['Tình trạng', 'st'], ['Ghi chú / lý do', 'pnote'], ['', 'x']].forEach(([l, c]) => hr.append($('th', c, l)));
+    [['TT', 'n'], ['Công việc', ''], ['Bắt đầu', 'dt'], ['Số ngày', 'r dn'], ['Kết thúc', 'dt'], ['KH %', 'r pc'], ['Thực tế %', 'r pc'], ['🏁', 'c mk'], ['⚠ Chưa BG', 'c mk sb-nobgh'], ['Tình trạng', 'st'], ['Ghi chú / lý do', 'pnote'], ['', 'x']].forEach(([l, c]) => hr.append($('th', c, l)));
     th.append(hr); t.append(th); const tb = $('tbody'); t.append(tb);
     const st = p => { const [c, l] = pState(p); return $('span', 'sb-st ' + c, l); };
     const aggRow = (cls, tt, name, L, extra) => { const A = aggOf(L), tr = $('tr', cls);
       tr.append($('td', 'n', tt)); const nm = $('td', 'nm'); nm.append($('span', '', name)); if (extra) extra(nm); tr.append(nm);
-      tr.append($('td', 'dt', A.s ? fdFull(A.s) : ''), $('td', 'r dn', A.s ? String(days(A.s, A.e) + 1) : ''), $('td', 'dt', A.e ? fdFull(A.e) : ''), $('td', 'r pc', aggKh(L, d) + '%'), $('td', 'r pc', A.pct + '%'), $('td', 'c mk'));
+      tr.append($('td', 'dt', A.s ? fdFull(A.s) : ''), $('td', 'r dn', A.s ? String(days(A.s, A.e) + 1) : ''), $('td', 'dt', A.e ? fdFull(A.e) : ''), $('td', 'r pc', aggKh(L, d) + '%'), $('td', 'r pc', A.pct + '%'), $('td', 'c mk'), $('td', 'c mk'));
       const sc = $('td', 'st'); if (A.s && cls === 'pgrp') sc.append(st({ ...A, s: A.s, e: A.e })); tr.append(sc, $('td', 'pnote'), $('td', 'x')); tb.append(tr); return tr; };   // V2.1.4: dòng Tổng + phần lớn (A, B…) không hiện tình trạng
     const insertAfter = (G) => { const last = G.items[G.items.length - 1], s0 = last && last.e ? addD(last.e, 1) : d;
       const r = { id: uid(), sec: G.sec, gn: G.gn, g: G.g, n: '', t: '', s: s0, e: addD(s0, 6), pct: 0, mile: false }; S.plan.splice(S.plan.indexOf(last) + 1, 0, r); save(); render(true);
@@ -810,14 +812,15 @@
         di.addEventListener('change', () => { const n = Math.max(1, Math.round(num(di.value))); if (p.s && n) { p.e = addD(p.s, n - 1); save(); upd(); } }); dn.append(di);
         const ed = $('td', 'dt'); ed.append(field(p, { k: 'e', lb: 'Kết thúc', t: 'date' }, upd));
         const pc = $('td', 'r pc'); pc.append(field(p, { k: 'pct', lb: 'Thực tế %', t: 'num', ph: '0' }, upd));
-        const mk = $('td', 'c mk'); mk.append(field(p, { k: 'mile', lb: 'Mốc nghiệm thu', t: 'chk' }));
+        const mk = $('td', 'c mk'); mk.append(field(p, { k: 'mile', lb: 'Mốc nghiệm thu', t: 'chk' }));   // 🏁 giữ nguyên
+        const nb = $('td', 'c mk'); nb.append(field(p, { k: 'nobg', lb: 'Chưa bàn giao mặt bằng', t: 'chk', on: r => { const w = String(r.why || '').trim(); if (r.nobg && !w) r.why = NOBG; else if (!r.nobg && w === NOBG) r.why = ''; } }));
         const sc = $('td', 'st'); sc.append(st(p));
         // V1.5.3: ghi chú / lý do chậm – dòng đang chậm mà chưa ghi thì nhắc đỏ
         const slow = pState(p)[0] === 'late', nt = $('td', 'pnote' + (slow && !String(p.why || '').trim() ? ' need' : ''));
         const ni = field(p, { k: 'why', lb: 'Ghi chú / lý do chậm', t: 'text', ph: slow ? 'Ghi lý do chậm…' : 'Ghi chú' });
         ni.addEventListener('input', () => nt.classList.toggle('need', slow && !ni.value.trim())); nt.append(ni);
         const x = $('td', 'x'); if (!RO) { const ad = $('button', 'sb-radd', '＋'); ad.type = 'button'; ad.title = 'Chèn công tác mới ngay dưới dòng này'; ad.setAttribute('aria-label', 'Chèn công tác mới dưới ' + (p.t || 'dòng này')); ad.addEventListener('click', () => insertBelow(p)); x.append(ad, delBtn(() => { S.plan.splice(S.plan.indexOf(p), 1); save(); render(true); })); }   // V2.1.3
-        tr.append(sd, dn, ed, $('td', 'r pc kh', planPct(p, d) + '%'), pc, mk, sc, nt, x); tb.append(tr);
+        tr.append(sd, dn, ed, $('td', 'r pc kh', planPct(p, d) + '%'), pc, mk, nb, sc, nt, x); tb.append(tr);
       });
     });
     if (!S.plan.length) { const tr = $('tr'), td = $('td', 'sb-none', 'Chưa có hạng mục nào'); td.colSpan = 11; tr.append(td); tb.append(tr); }

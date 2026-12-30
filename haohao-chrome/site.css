@@ -756,3 +756,6 @@ input.sb-scode.man { color: #7A5AF8; }
 .sb-mb td:last-child .sb-in { color: #1F2937; font-weight: 700; }
 .sb-mb td:last-child .sb-in::placeholder { color: #B0B7C3; font-weight: 400; }
 .sb-mb tr.sb-mbvg td:last-child .sb-in { color: #B42318; }
+/* V2.2.59: cột ⚠ Chưa bàn giao (Tiến độ) */
+th.sb-nobgh { color: var(--bad); white-space: normal; font-size: 11px; line-height: 1.2; }
+td.mk .sb-chk:checked { accent-color: #C0392B; }
