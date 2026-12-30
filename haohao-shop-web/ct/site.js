@@ -741,7 +741,7 @@
   }
   // V2.2.20: TUẦN THỨ MẤY của tiến độ – tuần 1 = tuần (thứ 2 → CN) có ngày bắt đầu sớm nhất trong Kế hoạch & tiến độ (giống biểu đồ)
   const projWeek = (S, x) => { const P = (S.plan || []).filter(p => p.s); if (!P.length || !x) return null; const a1 = P.reduce((m, p) => p.s < m ? p.s : m, P[0].s), mon = y => addD(y, -((new Date(y + 'T00:00').getDay() + 6) % 7)); const n = Math.floor(days(mon(a1), mon(x)) / 7) + 1; return n >= 1 ? n : null; };
-  const wkLabel = (S, a, b) => { const n = projWeek(S, a); return (n ? 'Tuần ' + n + ' (' : 'Tuần (') + fd(a) + ' – ' + fd(b) + '/' + b.slice(0, 4) + ')'; };
+  const wkLabel = (S, a, b) => { const n = projWeek(S, a); return (n ? 'Tuần ' + n + ' (' : 'Tuần (') + a.slice(8, 10) + '/' + a.slice(5, 7) + (a.slice(0, 4) !== b.slice(0, 4) ? '/' + a.slice(0, 4) : '') + ' – ' + fdFull(b) + ')'   /* V2.2.65: hết lỗi 03/01/27/2027 */; };
   // V2.2.21: hồ sơ trình duyệt ĐƯỢC DUYỆT (A / B) trong kỳ – tự đưa vào 3.2 Hồ sơ của báo cáo (ngày duyệt = ngày phản hồi của lần trình hiện tại, chưa có thì ngày trình)
   const subAppr = (S, P) => (S.subs || []).filter(x => x.st === 'A' || x.st === 'B').map(x => { const h = (x.hist || []).find(z => z.r === (+x.rev || 0)) || {}, dd = h.p || x.d || ''; return { x, dd }; })
     .filter(o => !o.dd || o.dd <= P.b).sort((a, b) => (a.dd || '') < (b.dd || '') ? -1 : 1)   // V2.2.24: hồ sơ đã chấp thuận (A / B) là hiện – không cần ngày duyệt trong kỳ (trừ hồ sơ trình sau cuối kỳ)
@@ -2050,7 +2050,7 @@
   }
   function period(kind, off) {
     const t = new Date(today() + 'T00:00');
-    if (kind === 'w') { const dow = (t.getDay() + 6) % 7; t.setDate(t.getDate() - dow + off * 7); const a = ymd(t); return { a, b: addD(a, 6), key: 'W' + a, label: 'Tuần ' + fd(a) + ' – ' + fd(addD(a, 6)) + '/' + addD(a, 6).slice(0, 4), next: { a: addD(a, 7), b: addD(a, 13) } }; }
+    if (kind === 'w') { const dow = (t.getDay() + 6) % 7; t.setDate(t.getDate() - dow + off * 7); const a = ymd(t); return { a, b: addD(a, 6), key: 'W' + a, label: 'Tuần ' + a.slice(8, 10) + '/' + a.slice(5, 7) + (a.slice(0, 4) !== addD(a, 6).slice(0, 4) ? '/' + a.slice(0, 4) : '') + ' – ' + fdFull(addD(a, 6)), next: { a: addD(a, 7), b: addD(a, 13) } }; }
     const m = new Date(t.getFullYear(), t.getMonth() + off, 1), a = ymd(m), e = new Date(m.getFullYear(), m.getMonth() + 1, 0), b = ymd(e), n2 = new Date(m.getFullYear(), m.getMonth() + 2, 0);
     return { a, b, key: 'M' + a.slice(0, 7), label: 'Tháng ' + (m.getMonth() + 1) + '/' + m.getFullYear(), next: { a: addD(b, 1), b: ymd(n2) } };
   }
