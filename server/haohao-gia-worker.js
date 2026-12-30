@@ -506,21 +506,23 @@ let t = o.join('\n'); if (t.length > 1990) t = t.slice(0, 1985) + '\n…'; retur
 }
 const todayText = (S, d = today()) => { const T = todayTasks(S, d); return ['✅ VIỆC HÔM NAY ' + fdFull(d), head(S), ...(T.length ? T.slice(0, 20).map(t => taskLine(t, d)) : ['• Không có việc tới hạn 👍'])].join('\n').slice(0, 1990); };
 const issueText = (S, d = today()) => { const X = L(S, 'issues').filter(x => x.st !== 'dong'); return ['⚠️ VẤN ĐỀ ĐANG MỞ', head(S), ...(X.length ? X.slice(0, 15).map(x => issueLine(x, d)) : ['• Không có vấn đề tồn đọng 👍'])].join('\n').slice(0, 1990); };
+// V2.2.60 (anh Nhật 30/12): báo cáo 8h – tên nhóm IN ĐẬM (chữ Unicode đậm, Zalo bot không có định dạng) + GHI HẾT chi tiết, không cắt chữ / không giới hạn dòng (dài thì gửi nhiều tin)
+const bold = t => String(t || '').normalize('NFD').replace(/[A-Za-z0-9]/g, ch => { const c = ch.charCodeAt(0); return String.fromCodePoint(c >= 97 ? 0x1D5EE + c - 97 : c >= 65 ? 0x1D5D4 + c - 65 : 0x1D7EC + c - 48); }).normalize('NFC');
 function alertText(S, d = today(), afterHour = true) {
 const T = L(S, 'tasks'), od = T.filter(t => taskLate(t, d)), dueToday = afterHour ? T.filter(t => t.st !== 'done' && t.due === d) : [];
-const slow = L(S, 'plan').filter(p => lagDays(p, d) >= 1).sort((a, b) => lagDays(b, d) - lagDays(a, d));
+const slow = L(S, 'plan').filter(p => lagDays(p, d) >= 1 || (p.nobg && num(p.pct) < 100)).sort((a, b) => lagDays(b, d) - lagDays(a, d));
 const oi = L(S, 'issues').filter(x => x.st !== 'dong' && x.due && x.due < d);
 if (!od.length && !dueToday.length && !slow.length && !oi.length) return '';
-const o = ['🚨 CẢNH BÁO ' + fdFull(d), head(S)];
-if (slow.length) { o.push('', '📅 CHẬM TIẾN ĐỘ (' + slow.length + '):'); slow.slice(0, 6).forEach(p => o.push('• ' + (lagDays(p, d) >= 3 ? '🔴 ' : '🟡 ') + cut(plab(p), 50) + ': ' + (p.e && d > p.e ? 'quá hạn ' + days(p.e, d) + ' ngày' : 'chậm ' + lagDays(p, d) + ' ngày') + ' (' + num(p.pct) + '% / KH ' + planPct(p, d) + '%)')); }
+const o = ['🚨 ' + bold('CẢNH BÁO ' + fdFull(d)), head(S)];
+if (slow.length) { o.push('', '📅 ' + bold('CHẬM TIẾN ĐỘ') + ' (' + slow.length + '):'); slow.forEach(p => o.push('• ' + (p.nobg ? '⚠ ' : lagDays(p, d) >= 3 ? '🔴 ' : '🟡 ') + plab(p) + ': ' + (p.nobg ? 'CHƯA BÀN GIAO MẶT BẰNG' : p.e && d > p.e ? 'quá hạn ' + days(p.e, d) + ' ngày' : 'chậm ' + lagDays(p, d) + ' ngày') + ' (' + num(p.pct) + '% / KH ' + planPct(p, d) + '%)' + (p.why && !p.nobg ? ' – ' + String(p.why).trim() : ''))); }
 if (od.length) {
-o.push('', '❗ VIỆC QUÁ HẠN (' + od.length + '):');
+o.push('', '❗ ' + bold('VIỆC QUÁ HẠN') + ' (' + od.length + '):');
 const ord = { cao: 0, tb: 1, thap: 2 };
-Object.values(CATS).forEach(cn => { const G = od.filter(t => catOf(t) === cn).sort((a, b) => (ord[a.pri] ?? 1) - (ord[b.pri] ?? 1) || (a.due < b.due ? -1 : 1)); if (!G.length) return; o.push('▸ ' + cn + ':'); G.slice(0, 6).forEach(t => o.push('   ' + (t.pri === 'cao' ? '🔴 ' : '• ') + cut(t.t, 60) + ' – ' + (t.who || 'chưa giao') + ' – trễ ' + days(t.due, d) + ' ngày')); });
+Object.values(CATS).forEach(cn => { const G = od.filter(t => catOf(t) === cn).sort((a, b) => (ord[a.pri] ?? 1) - (ord[b.pri] ?? 1) || (a.due < b.due ? -1 : 1)); if (!G.length) return; o.push('', '▶ ' + bold(String(cn).toUpperCase()) + ' (' + G.length + '):'); G.forEach(t => o.push('   ' + (t.pri === 'cao' ? '🔴 ' : '• ') + String(t.t || '').replace(/\s+/g, ' ').trim() + ' – ' + (t.who || 'chưa giao') + ' – trễ ' + days(t.due, d) + ' ngày')); });
 }
-if (dueToday.length) { o.push('', '⏰ HẠN HÔM NAY CHƯA XONG (' + dueToday.length + '):'); dueToday.slice(0, 8).forEach(t => o.push('• ' + (t.pri === 'cao' ? '🔴' : '') + '[' + catOf(t) + '] ' + cut(t.t, 60) + ' – ' + (t.who || 'chưa giao'))); }
-if (oi.length) { o.push('', '⚠️ VẤN ĐỀ QUÁ HẠN (' + oi.length + '):'); oi.slice(0, 5).forEach(x => o.push('• ' + cut(x.t, 60) + ' – ' + (x.who || 'chưa giao') + ' – trễ ' + days(x.due, d) + ' ngày')); }
-let t = o.join('\n'); if (t.length > 1990) t = t.slice(0, 1985) + '\n…'; return t;
+if (dueToday.length) { o.push('', '⏰ ' + bold('HẠN HÔM NAY CHƯA XONG') + ' (' + dueToday.length + '):'); dueToday.forEach(t => o.push('• ' + (t.pri === 'cao' ? '🔴' : '') + '[' + catOf(t) + '] ' + String(t.t || '').replace(/\s+/g, ' ').trim() + ' – ' + (t.who || 'chưa giao'))); }
+if (oi.length) { o.push('', '⚠️ ' + bold('VẤN ĐỀ QUÁ HẠN') + ' (' + oi.length + '):'); oi.forEach(x => o.push('• ' + String(x.t || '').replace(/\s+/g, ' ').trim() + ' – ' + (x.who || 'chưa giao') + ' – trễ ' + days(x.due, d) + ' ngày')); }
+return o.join('\n');
 }
 const setCats = B => { CATS = B && Array.isArray(B.cats) && B.cats.length ? Object.fromEntries(B.cats.map(c => [c.id, c.name])) : CATS0; };
 // V1.5.15: 🗓️ KẾ HOẠCH NGÀY MAI – gửi Zalo 14h: thi công · công việc · cần giải quyết · vật tư cần về
@@ -581,7 +583,8 @@ const row = await env.DB.prepare('SELECT v FROM sb WHERE email = ?').bind(z.emai
 let v = null; try { v = row ? JSON.parse(row.v) : null; } catch {}
 const S = v && Array.isArray(v.sites) ? v.sites : [];
 SBD.setCats(v);
-const send = async t => { const r = await fetch('https://bot-api.zaloplatforms.com/bot' + z.token + '/sendMessage', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ chat_id: z.chat, text: t }) }).then(x => x.json()).catch(() => null); return !!(r && r.ok); };
+const send1 = async t => { const r = await fetch('https://bot-api.zaloplatforms.com/bot' + z.token + '/sendMessage', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ chat_id: z.chat, text: t }) }).then(x => x.json()).catch(() => null); return !!(r && r.ok); };
+const send = async t => { const P = []; let cur = ''; for (const ln of String(t || '').split('\n')) { const x = ln.length > 1900 ? ln.slice(0, 1900) : ln; if (cur && (cur + '\n' + x).length > 1900) { P.push(cur); cur = '(tiếp)\n' + x; } else cur = cur ? cur + '\n' + x : x; } if (cur) P.push(cur); let ok = true; for (const m of P) ok = (await send1(m)) && ok; return ok; };   // V2.2.60: tin dài → tách nhiều tin, không cắt
 if (wantD) { let ok = true; for (const s of S) ok = (await send(SBD.overview(s, N.ymd))) && ok; if (ok) ds['d@' + N.ymd] = Date.now(); }
 if (wantA) { let ok = true; for (const s of S) { const t = SBD.alertText(s, N.ymd); if (t) ok = (await send(t)) && ok; } if (ok) ds['a@' + N.ymd] = Date.now(); }
 if (wantP) { let ok = true; const t1 = new Date(Date.parse(N.ymd + 'T00:00:00Z') + 864e5).toISOString().slice(0, 10); for (const s of S) ok = (await send(SBD.planText(s, t1))) && ok; if (ok) ds['p@' + N.ymd] = Date.now(); }
