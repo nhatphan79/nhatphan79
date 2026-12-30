@@ -2306,7 +2306,7 @@
     const tb = $('tbody');
     F.forEach((x, i) => { const r = mbRow(S, x.f), tr = $('tr'); tr.append($('td', 'n', String(i + 1)), $('td', 'sb-mbf', x.f));
       MBS.forEach(([kk, , , , , src]) => { const kh = mbKh(x, r, kk), a = (r && r['a' + kk]) || '', [tone, txt] = st(kh, a);
-        const ki = $('span', 'sb-mbkh', kh ? fd(kh) : '–');
+        const ki = $('span', 'sb-mbkh', kh ? kh.split('-').reverse().join('/') : '–');   // V2.2.55: dd/mm/yyyy đầy đủ như Tiến độ
         ki.title = kh ? 'KH theo 📅 Tiến độ (' + (kk == 1 ? 'bắt đầu Marking' : src) + ') – chỉ sửa được ở Tiến độ' : 'Tiến độ chưa có Marking cho tầng này';
         const ai = $('input', 'sb-in sb-mbd sb-mba' + (a ? ' on' : '')); ai.type = 'date'; ai.value = a; ai.setAttribute('aria-label', x.f + ' – ngày thực tế');
         if (RO) ai.readOnly = true; else {
