@@ -2296,15 +2296,16 @@
     const st = (kh, a) => { if (!kh) return ['', a ? '' : '–']; if (a) { const n = days(kh, a); return n > 0 ? ['bad', 'Chậm ' + n + ' ngày'] : n < 0 ? ['good', 'Sớm ' + (-n) + ' ngày'] : ['good', 'Đúng hạn']; }
       const n = days(kh, d); return n > 0 ? ['bad', 'Trễ ' + n + ' ngày'] : n >= -3 ? ['warn', n ? 'Còn ' + (-n) + ' ngày' : 'Hôm nay'] : ['', 'Chưa tới']; };
     const k = $('div', 'sb-kpis'); MBS.forEach(([kk, lb]) => { let done = 0, late = 0, slow = 0; F.forEach(x => { const r = mbRow(S, x.f), kh = mbKh(x, r, kk), a = r && r['a' + kk]; if (a) { done++; if (kh && a > kh) slow++; } else if (kh && kh < d) late++; });
-      k.append(kpi(lb, done + '/' + F.length + ' tầng', late ? late + ' tầng trễ chưa làm' : slow ? slow + ' tầng làm chậm' : 'không trễ', late ? 'bad' : slow ? 'warn' : 'good')); }); W.append(k);
+      k.append(kpi(lb, done + '/' + F.length + ' tầng', late ? late + ' tầng trễ chưa làm' : slow ? slow + ' tầng làm chậm' : 'không trễ', late ? 'bad' : slow ? 'warn' : 'good')); }); { const nv = F.filter(x => (mbRow(S, x.f) || {}).vg).length; if (nv) k.append(kpi('⚠ Vướng mặt bằng', nv + ' tầng', F.filter(x => (mbRow(S, x.f) || {}).vg).map(x => x.f.replace(/^Tầng /, 'T')).join(', '), 'bad')); }   // V2.2.56
+    W.append(k);
     const get = x => { let r = mbRow(S, x.f); if (!r) { r = { id: uid(), f: x.f }; S.mbs.push(r); } return r; };
     const box = $('div', 'sb-tw'), t = $('table', 'sb-t sb-mb'), th = $('thead'), h1 = $('tr'), h2 = $('tr');
-    { const cg = $('colgroup'); ['32px', '10%', ...[0, 1, 2].flatMap(() => ['9.5%', '9.5%', '6.5%']), ''].forEach(w => { const c = $('col'); if (w) c.style.width = w; cg.append(c); }); t.append(cg); }   // V2.2.40: cột co theo khung – không kéo ngang
+    { const cg = $('colgroup'); ['32px', '10%', ...[0, 1, 2].flatMap(() => ['9%', '9%', '6.5%']), '62px', ''].forEach(w => { const c = $('col'); if (w) c.style.width = w; cg.append(c); }); t.append(cg); }   // V2.2.40: cột co theo khung – không kéo ngang
     const c0 = $('th', 'n', '#'), c1 = $('th', '', 'Tầng'); c0.rowSpan = c1.rowSpan = 2; h1.append(c0, c1);
     MBS.forEach(([, lb]) => { const c = $('th', 'sb-mbg', lb); c.colSpan = 3; h1.append(c); ['KH', 'Thực tế', 'So KH'].forEach((l, i) => h2.append($('th', i === 1 ? 'sb-mba' : i ? '' : 'sb-mbg', l))); });
-    const cn = $('th', '', 'Ghi chú / biên bản'); cn.rowSpan = 2; h1.append(cn); th.append(h1, h2); t.append(th);
+    const cv = $('th', 'c sb-mbvh', '⚠ Vướng MB'), cn = $('th', '', 'Ghi chú / biên bản'); cv.rowSpan = cn.rowSpan = 2; cv.title = 'Tích khi tầng chưa giao / vướng mặt bằng → cả dòng hiện đỏ'; h1.append(cv, cn); th.append(h1, h2); t.append(th);
     const tb = $('tbody');
-    F.forEach((x, i) => { const r = mbRow(S, x.f), tr = $('tr'); tr.append($('td', 'n', String(i + 1)), $('td', 'sb-mbf', x.f));
+    F.forEach((x, i) => { const r = mbRow(S, x.f), tr = $('tr', r && r.vg ? 'sb-mbvg' : ''); tr.append($('td', 'n', String(i + 1)), $('td', 'sb-mbf', x.f));
       MBS.forEach(([kk, , , , , src]) => { const kh = mbKh(x, r, kk), a = (r && r['a' + kk]) || '', [tone, txt] = st(kh, a);
         const ki = $('span', 'sb-mbkh', kh ? kh.split('-').reverse().join('/') : '–');   // V2.2.55: dd/mm/yyyy đầy đủ như Tiến độ
         ki.title = kh ? 'KH theo 📅 Tiến độ (' + (kk == 1 ? 'bắt đầu Marking' : src) + ') – chỉ sửa được ở Tiến độ' : 'Tiến độ chưa có Marking cho tầng này';
@@ -2314,7 +2315,9 @@
         const c1 = $('td', 'sb-mbg'), c2 = $('td', 'sb-mba'); c1.append(ki); c2.append(ai); tr.append(c1, c2, $('td', 'sb-mbs ' + tone, txt)); });
       const ni = $('input', 'sb-in'); ni.type = 'text'; ni.value = (r && r.note) || ''; ni.setAttribute('aria-label', x.f + ' – ghi chú'); if (!RO) ni.placeholder = 'số biên bản, lý do chậm…';
       if (RO) ni.readOnly = true; else ni.addEventListener('change', () => { const R = get(x); R.note = ni.value.trim(); save(); });
-      const cN = $('td'); cN.append(ni); tr.append(cN); tb.append(tr); });
+      const cV = $('td', 'c'), vg = $('input', 'sb-chk sb-mbvc'); vg.type = 'checkbox'; vg.checked = !!(r && r.vg); vg.setAttribute('aria-label', x.f + ' – chưa giao / vướng mặt bằng'); vg.title = 'Chưa giao / vướng mặt bằng';
+      if (RO) vg.disabled = true; else vg.addEventListener('change', () => { const R = get(x); if (vg.checked) R.vg = true; else delete R.vg; save(); tr.classList.toggle('sb-mbvg', vg.checked); });   // V2.2.56: ⚠ chưa giao / vướng MB → dòng đỏ
+      cV.append(vg); const cN = $('td'); cN.append(ni); tr.append(cV, cN); tb.append(tr); });
     t.append(tb); box.append(t); W.append(box);
     W.append($('div', 'sb-note', 'Ngày KH: ① = bắt đầu Marking của từng tầng trong 📅 Tiến độ · ② = KH ① + 8 ngày · ③ = KH ② + 4 ngày. Ngày KH tự theo Tiến độ, không sửa ở đây. Mốc quá KH mà chưa có ngày thực tế hiện ở 🚨 Cảnh báo (Tổng quan).'));
   }

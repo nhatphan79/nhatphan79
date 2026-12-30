@@ -745,3 +745,10 @@ input.sb-scode.man { color: #7A5AF8; }
 .sb-vtk tr.sb-vtsub td.sb-vtn small { display: block; font-size: 11px; color: var(--soft); font-weight: 500; }
 .sb-vtk tr.sb-vtsub td.sb-vta { background: #F5FBF7; }
 .sb-mb .sb-mbkh { display: block; padding: 0 6px; font-size: 13px; color: var(--ink); white-space: nowrap; }
+/* V2.2.56: ⚠ chưa giao / vướng mặt bằng → cả dòng đỏ */
+.sb-mb th.sb-mbvh { color: var(--bad); white-space: normal; text-align: center; }
+.sb-mb .sb-mbvc { width: 18px; height: 18px; accent-color: #C0392B; cursor: pointer; }
+.sb-mb tr.sb-mbvg td { background: #FDECE7 !important; }
+.sb-mb tr.sb-mbvg td.sb-mbf { color: var(--bad); }
+.sb-mb tr.sb-mbvg td.sb-mbf::after { content: ' ⚠'; }
+.sb-mb tr.sb-mbvg .sb-in { background: #FFF6F3; }
