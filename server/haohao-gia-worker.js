@@ -510,11 +510,13 @@ const issueText = (S, d = today()) => { const X = L(S, 'issues').filter(x => x.s
 const bold = t => String(t || '').normalize('NFD').replace(/[A-Za-z0-9]/g, ch => { const c = ch.charCodeAt(0); return String.fromCodePoint(c >= 97 ? 0x1D5EE + c - 97 : c >= 65 ? 0x1D5D4 + c - 65 : 0x1D7EC + c - 48); }).normalize('NFC');
 function alertText(S, d = today(), afterHour = true) {
 const T = L(S, 'tasks'), od = T.filter(t => taskLate(t, d)), dueToday = afterHour ? T.filter(t => t.st !== 'done' && t.due === d) : [];
-const slow = L(S, 'plan').filter(p => lagDays(p, d) >= 1 || (p.nobg && num(p.pct) < 100)).sort((a, b) => lagDays(b, d) - lagDays(a, d));
+const nb = L(S, 'plan').filter(p => p.nobg && num(p.pct) < 100), slow = L(S, 'plan').filter(p => !p.nobg && lagDays(p, d) >= 1).sort((a, b) => lagDays(b, d) - lagDays(a, d));   // V2.2.60: chưa bàn giao MB gom theo tầng (anh Nhật 30/12)
 const oi = L(S, 'issues').filter(x => x.st !== 'dong' && x.due && x.due < d);
-if (!od.length && !dueToday.length && !slow.length && !oi.length) return '';
+if (!od.length && !dueToday.length && !slow.length && !oi.length && !nb.length) return '';
 const o = ['🚨 ' + bold('CẢNH BÁO ' + fdFull(d)), head(S)];
-if (slow.length) { o.push('', '📅 ' + bold('CHẬM TIẾN ĐỘ') + ' (' + slow.length + '):'); slow.forEach(p => o.push('• ' + (p.nobg ? '⚠ ' : lagDays(p, d) >= 3 ? '🔴 ' : '🟡 ') + plab(p) + ': ' + (p.nobg ? 'CHƯA BÀN GIAO MẶT BẰNG' : p.e && d > p.e ? 'quá hạn ' + days(p.e, d) + ' ngày' : 'chậm ' + lagDays(p, d) + ' ngày') + ' (' + num(p.pct) + '% / KH ' + planPct(p, d) + '%)' + (p.why && !p.nobg ? ' – ' + String(p.why).trim() : ''))); }
+if (nb.length) { const G = new Map(); nb.forEach(p => { const k = p.g || 'Khác'; if (!G.has(k)) G.set(k, []); G.get(k).push(p); });
+  o.push('', '⚠️ ' + bold('CHƯA BÀN GIAO MẶT BẰNG') + ' (' + G.size + ' tầng · ' + nb.length + ' hạng mục):'); G.forEach((P, g) => o.push('• ' + bold(g) + ': ' + P.map(p => cut(p.t).replace(/\.{2,}$/, '')).join('; '))); }
+if (slow.length) { o.push('', '📅 ' + bold('CHẬM TIẾN ĐỘ') + ' (' + slow.length + '):'); slow.forEach(p => o.push('• ' + (lagDays(p, d) >= 3 ? '🔴 ' : '🟡 ') + plab(p) + ': ' + (p.e && d > p.e ? 'quá hạn ' + days(p.e, d) + ' ngày' : 'chậm ' + lagDays(p, d) + ' ngày') + ' (' + num(p.pct) + '% / KH ' + planPct(p, d) + '%)' + (p.why ? ' – ' + String(p.why).trim() : ''))); }
 if (od.length) {
 o.push('', '❗ ' + bold('VIỆC QUÁ HẠN') + ' (' + od.length + '):');
 const ord = { cao: 0, tb: 1, thap: 2 };
