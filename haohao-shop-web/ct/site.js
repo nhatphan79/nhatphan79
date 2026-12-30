@@ -2290,6 +2290,7 @@
   const mbKh = (x, r, k) => mbAuto(x, r, k);   // V2.2.54: KH chỉ theo Tiến độ – không sửa tay (KH sửa tay cũ bỏ qua)
   const mbLate = S => { const d = today(), out = []; mbFloors(S).forEach(x => { const r = mbRow(S, x.f); MBS.forEach(([k, lb]) => { const kh = mbKh(x, r, k); if (kh && kh < d && !(r && r['a' + k])) out.push({ f: x.f, lb, n: days(kh, d) }); }); }); return out.sort((a, b) => b.n - a.n); };
   function mbView(W, S) {
+    const RO = window.SB_RO || GL();   // V2.2.58: Bàn giao MB chỉ chủ công trình nhập – thành viên được chia sẻ chỉ xem
     const d = today(), F = mbFloors(S);
     sec(W, '🏗️ Bàn giao mặt bằng các tầng', 'Nhận từ thầu thô → giao thầu MEP → nhận lại từ MEP · KH lấy theo Tiến độ, so với ngày thực tế');
     if (!F.length) { W.append($('div', 'sb-note', 'Chưa có tầng nào trong 📅 Tiến độ. Nạp file tiến độ (có các mục Marking / Công tác xây trát / Chống thấm theo từng tầng) – danh sách tầng và ngày KH tự hiện ở đây.')); return; }
@@ -2319,6 +2320,7 @@
       if (RO) vg.disabled = true; else vg.addEventListener('change', () => { const R = get(x); if (vg.checked) R.vg = true; else delete R.vg; save(); tr.classList.toggle('sb-mbvg', vg.checked); });   // V2.2.56: ⚠ chưa giao / vướng MB → dòng đỏ
       cV.append(vg); const cN = $('td'); cN.append(ni); tr.append(cV, cN); tb.append(tr); });
     t.append(tb); box.append(t); W.append(box);
+    if (GL()) W.append($('div', 'sb-note', '🔒 Chỉ chủ công trình nhập ngày thực tế, vướng MB, ghi chú – anh/chị chỉ xem.'));
     W.append($('div', 'sb-note', 'Ngày KH: ① = bắt đầu Marking của từng tầng trong 📅 Tiến độ · ② = KH ① + 8 ngày · ③ = KH ② + 4 ngày. Ngày KH tự theo Tiến độ, không sửa ở đây. Mốc quá KH mà chưa có ngày thực tế hiện ở 🚨 Cảnh báo (Tổng quan).'));
   }
 
