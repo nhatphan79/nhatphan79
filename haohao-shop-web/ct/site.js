@@ -2115,7 +2115,7 @@
     L.push('', '2. KHỐI LƯỢNG THỰC HIỆN (theo tiến độ) – tổng: thực tế ' + R.endTt + '% / KH ' + R.endKh + '%');
     R.klItems.filter(p => !hid('s2', plab(p))).forEach(p => { const k = repKL(p, dE); L.push('• ' + plab(p) + ': ' + k.tt + '% / KH ' + k.kh + '%' + (String(p.why || '').trim() ? ' (' + String(p.why).trim() + ')' : '')); }); ad('s2');
     L.push('', '3. CÔNG VIỆC THI CÔNG TRONG ' + (rp.kind === 'w' ? 'TUẦN' : 'THÁNG'));   // V2.2.14
-    [['a) Hiện trường', X.done.filter(t => catOf(t) === 'ht'), 's3'], ['b) Hồ sơ', X.done.filter(t => catOf(t) !== 'ht'), 's3b'], ['c) Nghiệm thu', [], 's3c']].forEach(([lb, T, kk]) => { L.push(lb);   // V2.2.15
+    [['a) Hiện trường', X.done.filter(t => catOf(t) === 'ht'), 's3'], ['b) Hồ sơ', [], 's3b'], ['c) Nghiệm thu', [], 's3c']].forEach(([lb, T, kk]) => { L.push(lb);   // V2.2.15
       const n0 = L.length; T.filter(t => !hid('s3', '✓ ' + t.t)).slice(0, 8).forEach(t => L.push('• ' + t.t)); if (T.length > 8) L.push('• … và ' + (T.length - 8) + ' việc khác');
       if (kk === 's3b') subAppr(S, P).filter(o => !hid('s3a', o.key)).forEach(o => L.push('• ' + o.txt));
       if (kk === 's3c') qaWeek(S, P).filter(o => !hid('s3n', o.key)).forEach(o => L.push('• ' + o.txt));   // V2.2.27   // V2.2.21
@@ -2226,9 +2226,9 @@
       if (!R.klItems.length) { const tr = $('tr'), td = $('td', 'sb-none', 'Chưa có hạng mục nào bắt đầu'); td.colSpan = 6; tr.append(td); tb.append(tr); }
       else { const fr = $('tr', 'sum'); fr.append($('td', 'n', ''), $('td', 'b', 'Tổng tiến độ công trình'), $('td', 'c', ''), $('td', 'r b', R.endKh + '%'), $('td', 'r b', R.endTt + '%'), $('td', '', R.startTt != null ? 'tăng ' + (R.endTt - R.startTt) + '% trong kỳ' : '')); tb.append(fr); }
       t.append(tb); bx.append(t); c.append(bx); }
-    // 3 kết quả chính
+    // 3 kết quả chính – V2.2.64: 3.2 Hồ sơ không tự bỏ việc đã xong vào nữa (chỉ hồ sơ được duyệt trong kỳ + dòng anh tự thêm)
     { const c = S2('3. Công việc thi công trong ' + (rp.kind === 'w' ? 'tuần' : 'tháng'));   // V2.2.14: đổi tên mục 3
-      [['ht', '3.1 Hiện trường', X.done.filter(t => catOf(t) === 'ht')], ['hs', '3.2 Hồ sơ', X.done.filter(t => catOf(t) !== 'ht')], ['nt', '3.3 Nghiệm thu', []]].forEach(([sk, lb, T]) => {   // V2.2.27: thêm 3.3 Nghiệm thu
+      [['ht', '3.1 Hiện trường', X.done.filter(t => catOf(t) === 'ht')], ['hs', '3.2 Hồ sơ', []], ['nt', '3.3 Nghiệm thu', []]].forEach(([sk, lb, T]) => {   // V2.2.27: thêm 3.3 Nghiệm thu
           // V2.2.15: chia Hiện trường / Hồ sơ (bộ phận Hiện trường = hiện trường, còn lại = hồ sơ)
         const sb = $('div', 'sb-rpsub'); sb.dataset.sub = sk; sb.append($('h3', 'sb-rph3', lb));
         sb.append(ul(T.slice(0, 10), (t, li) => li.append($('span', '', '✓ ' + t.t), catTag(t.cat)), 'Chưa ghi nhận')); if (T.length > 10) sb.append($('p', 'sb-p', '… và ' + (T.length - 10) + ' việc khác'));
