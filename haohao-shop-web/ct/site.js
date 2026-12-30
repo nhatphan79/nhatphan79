@@ -139,7 +139,7 @@
       plan: PHASES0.map((g, i) => ({ id: uid(), g, t: g, s: addD(s0, i * 30), e: addD(s0, i * 30 + 29), pct: 0, mile: i === 1 || i === 5 })),
       tasks: [], logs: [], teams: [], mats: [], stock: [], budget: [], costs: [], incomes: [], issues: [], docs: [] };
   }
-  const fix = s => { ['plan', 'tasks', 'logs', 'teams', 'staff', 'mats', 'stock', 'budget', 'costs', 'incomes', 'issues', 'docs', 'shops', 'qas', 'subs', 'dmvt', 'mbs', 'vtt', 'vtton', 'vtsub', 'vtrem'].forEach(k => { if (!Array.isArray(s[k])) s[k] = []; }); subMig(s); hdDef(s); return s; };
+  const fix = s => { ['plan', 'tasks', 'logs', 'teams', 'staff', 'mats', 'stock', 'budget', 'costs', 'incomes', 'issues', 'docs', 'shops', 'qas', 'subs', 'dmvt', 'mbs', 'vtt', 'vtton', 'vtsub', 'vtrem', 'vtq'].forEach(k => { if (!Array.isArray(s[k])) s[k] = []; }); subMig(s); hdDef(s); return s; };
   // V1.9.3: công trình Polaris – địa chỉ + chủ đầu tư mặc định theo HĐ 0711/2026/HĐXD/TTĐN-ACON (ô đang trống thì tự điền, anh sửa ở ✏️)
   const HD_POL = { addr: 'Thửa đất số 14, tờ bản đồ số 56, lô B3 thuộc khu phức hợp đô thị thương mại dịch vụ Royal Era 1, Phường Ngũ Hành Sơn, Thành phố Đà Nẵng', owner: 'Công ty TNHH Tân Thủy Đà Nẵng' };
   function hdDef(s) { if (!/polaris/i.test((s.code || '') + ' ' + (s.name || ''))) return; let ch = 0; if (!s.addr) { s.addr = HD_POL.addr; ch = 1; } if (!s.owner) { s.owner = HD_POL.owner; ch = 1; } if (ch && !RO) setTimeout(() => saveSoon(), 0); }
@@ -653,6 +653,19 @@
         u.append(li); });
       if (!N.length) u.append($('li', 'sb-none', 'Chưa có dự trù vật tư – nạp ở tab 🧱 Vật tư'));
       else if (!Z.length) u.append($('li', 'sb-none', 'Đủ vật tư cho 7 ngày tới 👍'));
+      // V2.2.62: nhắc nhanh – gõ tên vật tư + ngày → 🔔 đưa sang Todo HaoHao (nhắc 7:30 ngày đó + Zalo)
+      S.vtq = Array.isArray(S.vtq) ? S.vtq : []; S.vtq = S.vtq.filter(r => todoOf(r) && !todoOf(r).done);
+      S.vtq.forEach(r => { const li = $('li', 'sb-vtq'), nm = $('span', '', '🔔 ' + r.t); nm.append($('small', '', 'nhắc 7:30 ngày ' + fdFull(r.due)));
+        li.append(nm, $('b', r.due < d ? 'bad' : '', r.due < d ? 'quá ' + days(r.due, d) + ' ngày' : r.due === d ? 'hôm nay' : 'còn ' + days(d, r.due) + ' ngày'));
+        if (!RO && !GL()) { const x = $('button', 'sb-rpx', '✕'); x.type = 'button'; x.title = 'Bỏ nhắc'; x.setAttribute('aria-label', 'Bỏ nhắc ' + r.t); x.addEventListener('click', () => { S.vtq.splice(S.vtq.indexOf(r), 1); remind(r, r.t, S); }); li.append(x); }
+        u.append(li); });
+      if (!RO && !GL()) { const qa = $('li', 'sb-vtqa'), ti = $('input', 'sb-in'), di = $('input', 'sb-in'), bt = $('button', 'sb-btn sm', '🔔 Nhắc');
+        ti.type = 'text'; ti.placeholder = '＋ Vật tư cần nhắc… (vd: Đặt 20 tấn xi măng)'; ti.setAttribute('aria-label', 'Vật tư cần nhắc'); ti.setAttribute('list', 'sb-vtdl'); ti.autocomplete = 'off';
+        di.type = 'date'; di.value = addD(d, 1); di.setAttribute('aria-label', 'Ngày nhắc'); bt.type = 'button';
+        const go = () => { const t = ti.value.trim(); if (!t) { ti.focus(); return toast('Gõ tên vật tư cần nhắc'); } const r = { id: uid(), t, due: di.value || addD(d, 1) }; S.vtq.push(r); remind(r, '🧱 ' + t, S); };
+        bt.addEventListener('click', go); ti.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); go(); } });
+        qa.append(ti, di, bt); u.append(qa);
+        if (S.vtdt && S.vtdt.mats && !document.getElementById('sb-vtdl')) { const dl = $('datalist'); dl.id = 'sb-vtdl'; S.vtdt.mats.forEach(m => { const op = $('option'); op.value = m.name; dl.append(op); }); c.append(dl); } }
       if (N.length) { const lk = $('button', 'sb-btn ghost sm', '🧱 Xem kiểm soát vật tư'); lk.type = 'button'; lk.addEventListener('click', () => { tab = 'mat'; render(true); }); c.append(u, lk); } else c.append(u);
       c.style.order = 5; g.append(c); }
     // 6. chi phí
