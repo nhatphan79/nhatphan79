@@ -1217,7 +1217,7 @@
   }
   function qsZalo(S, d, Q) {
     const L = ['📋 Quân số ngày ' + fdFull(d) + ': ' + Q.T + ' người'];
-    L.push('1. Ban chỉ huy: ' + Q.B + ' người' + (Q.B ? ': ' + Q.bch.filter(o => o.n).map(o => o.n + ' ' + shortRole(o.r)).join(', ') : ''));
+    L.push('1. Ban chỉ huy: ' + Q.B + ' người' + (Q.B ? ': ' + Q.bch.filter(o => o.n).map(o => o.n + ' ' + shortRole(o.r) + (String(o.r.who || '').trim() ? ' (' + String(o.r.who).trim() + ')' : '')).join(', ')   /* V2.2.66: kèm tên người trong Ban chỉ huy */ : ''));
     L.push('2. Tổ đội: ' + Q.C + ' người'); Q.crew.filter(o => o.n).forEach(o => L.push('– ' + teamName(o.tm) + (String(o.job).trim() ? ' (' + String(o.job).trim() + ')' : '') + ': ' + o.n + ' người'));
     const W = Q.dw.filter(o => o.n);
     if (W.length === 1 && /^công nhật$/i.test(String(W[0].x.name || '').trim())) L.push('3. Công nhật: ' + Q.K + ' người' + (String(W[0].job).trim() ? ': ' + String(W[0].job).trim() : ''));
